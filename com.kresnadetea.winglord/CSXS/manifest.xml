@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.kresnadetea.winglord" ExtensionBundleVersion="1.1.1" ExtensionBundleName="WingLord" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ExtensionList>
+    <Extension Id="com.kresnadetea.winglord.panel" Version="1.1.1" />
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="AEFT" Version="[17.0,99.9]" />
+      <Host Name="ILST" Version="[24.0,99.9]" />
+    </HostList>
+    <LocaleList>
+      <Locale Code="All" />
+    </LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="9.0" />
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="com.kresnadetea.winglord.panel">
+      <DispatchInfo Host="AEFT">
+        <Resources>
+          <MainPath>./client/ae.html</MainPath>
+          <ScriptPath>./host/ae.jsx</ScriptPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>WingLord</Menu>
+          <Geometry>
+            <Size><Height>390</Height><Width>256</Width></Size>
+            <MinSize><Height>140</Height><Width>160</Width></MinSize>
+            <MaxSize><Height>2000</Height><Width>2000</Width></MaxSize>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+      <DispatchInfo Host="ILST">
+        <Resources>
+          <MainPath>./client/ai.html</MainPath>
+          <ScriptPath>./host/ai.jsx</ScriptPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>WingLord</Menu>
+          <Geometry>
+            <Size><Height>268</Height><Width>256</Width></Size>
+            <MinSize><Height>56</Height><Width>160</Width></MinSize>
+            <MaxSize><Height>2000</Height><Width>2000</Width></MaxSize>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>
