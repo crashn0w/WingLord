@@ -4,11 +4,14 @@ A fast, zero-dependency CEP bridge between **Adobe Illustrator** and **Adobe Aft
 
 Developed by **kresnadetea**.
 
-## What's New in v1.1.1
+## Core Features
 
-- **Unified Single CEP Bundle:** Merged `com.kresnadetea.winglord.ae` and `com.kresnadetea.winglord.ai` into a single multi-host extension (`com.kresnadetea.winglord`) with one `CSXS/manifest.xml`, one shared `styles.css`, and a single shared `client/assets/` source for `transfer.gif` and `error.gif`.
-- **Automatic Legacy Cleanup:** Running `install-mac.command` or `install-win.bat` automatically removes older separate `.ae` / `.ai` extension folders so there are no duplicate menu entries.
-- **Redesigned Studio UI (v1.1.x):** High-contrast dark workspace with 4 synced accent themes (*Kinetic Lime*, *AE Violet*, *AI Amber*, *Studio White*), **Berthold Akzidenz Grotesk BE Bold Extended** vector wordmark, centered GIF transfer overlays, direct `1x / 2x` PNG scale toggle, categorized Transfer Log, and snappy spring drawers.
+- **Push Vectors to Native Shape Layers:** Transfers paths, compound paths, fills, strokes, caps/joins, and dashed strokes.
+- **Push as Image (1x / 2x):** Rasterizes complex Illustrator artwork into transparent PNGs saved automatically in your Assets Folder and placed at exact Comp coordinates.
+- **High-Fidelity Editable Text:** Preserves font, size, fill/stroke colors, tracking, leading, baseline shift, horizontal/vertical scale, All Caps / Small Caps (`fontCapsOption`), Superscript/Subscript, Auto-Kerning, Character Rotation, paragraph alignment/indentation, Area Text boxes, and mixed-style runs (AE 24.3+).
+- **Alpha Track Matte (Clipping Masks):** Automatically builds disabled `[Matte]` shape layers and links clipped children via `setTrackMatte`.
+- **Gradient Fill & Blending Modes:** Converts linear/radial gradients (including `CompoundPathItem`, `SpotColor` tint, `origin`, `matrix`, and `rampPoint`) to native AE **Gradient Ramp** effects and maps all 15 blending modes.
+- **Pull & Match Comp:** Pull native AE Shape Layers back into Illustrator or resize your active artboard to match the active AE Composition.
 
 ## Showcase
 
@@ -18,14 +21,11 @@ Developed by **kresnadetea**.
   </a>
 </p>
 
-## Core Transfer Features
+## What's New in v1.1.1
 
-- **Push Vectors to Native Shape Layers:** Transfers paths, compound paths, fills, strokes, caps/joins, and dashed strokes.
-- **Push as Image (1x / 2x):** Rasterizes complex Illustrator artwork into transparent PNGs saved automatically in your Assets Folder and placed at exact Comp coordinates.
-- **High-Fidelity Editable Text:** Preserves font, size, fill/stroke colors, tracking, leading, baseline shift, horizontal/vertical scale, All Caps / Small Caps (`fontCapsOption`), Superscript/Subscript, Auto-Kerning, Character Rotation, paragraph alignment/indentation, Area Text boxes, and mixed-style runs (AE 24.3+).
-- **Alpha Track Matte (Clipping Masks):** Automatically builds disabled `[Matte]` shape layers and links clipped children via `setTrackMatte`.
-- **Gradient Fill & Blending Modes:** Converts linear/radial gradients (including `CompoundPathItem`, `SpotColor` tint, `origin`, `matrix`, and `rampPoint`) to native AE **Gradient Ramp** effects and maps all 15 blending modes.
-- **Pull & Match Comp:** Pull native AE Shape Layers back into Illustrator or resize your active artboard to match the active AE Composition.
+- **Unified Single CEP Bundle:** Merged `com.kresnadetea.winglord.ae` and `com.kresnadetea.winglord.ai` into a single multi-host extension (`com.kresnadetea.winglord`) with one `CSXS/manifest.xml`, one shared `styles.css`, and a single shared `client/assets/` source for `transfer.gif` and `error.gif`.
+- **Automatic Legacy Cleanup:** Running `install-mac.command` or `install-win.bat` automatically removes older separate `.ae` / `.ai` extension folders so there are no duplicate menu entries.
+- **Redesigned Studio UI (v1.1.x):** High-contrast dark workspace with 4 synced accent themes (*Kinetic Lime*, *AE Violet*, *AI Amber*, *Studio White*), **Berthold Akzidenz Grotesk BE Bold Extended** vector wordmark, centered GIF transfer overlays, direct `1x / 2x` PNG scale toggle, categorized Transfer Log, and snappy spring drawers.
 
 ## Requirements
 
