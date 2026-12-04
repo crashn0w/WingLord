@@ -13,7 +13,7 @@ Developed by **kresnadetea**.
 ## Showcase
 
 <p align="center">
-  <a href="https://github.com/user-attachments/assets/b25bc8e6-a908-47bd-a856-eaf5d3adadb8">
+  <a href="./SHOWCASE.md">
     <img src="./winglord-showcase.png" width="520" alt="Watch the WingLord showcase">
   </a>
 </p>
