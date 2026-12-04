@@ -10,6 +10,14 @@ Developed by **kresnadetea**.
 - **Automatic Legacy Cleanup:** Running `install-mac.command` or `install-win.bat` automatically removes older separate `.ae` / `.ai` extension folders so there are no duplicate menu entries.
 - **Redesigned Studio UI (v1.1.x):** High-contrast dark workspace with 4 synced accent themes (*Kinetic Lime*, *AE Violet*, *AI Amber*, *Studio White*), **Berthold Akzidenz Grotesk BE Bold Extended** vector wordmark, centered GIF transfer overlays, direct `1x / 2x` PNG scale toggle, categorized Transfer Log, and snappy spring drawers.
 
+## Showcase
+
+<p align="center">
+  <a href="https://github.com/user-attachments/assets/b25bc8e6-a908-47bd-a856-eaf5d3adadb8">
+    <img src="./winglord-showcase.png" width="520" alt="Watch the WingLord showcase">
+  </a>
+</p>
+
 ## Core Transfer Features
 
 - **Push Vectors to Native Shape Layers:** Transfers paths, compound paths, fills, strokes, caps/joins, and dashed strokes.
