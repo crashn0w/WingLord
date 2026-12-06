@@ -8,7 +8,7 @@
 
   var PORT = 8099;
   var HOST = "127.0.0.1";
-  var VERSION = "1.1.1";
+  var VERSION = "1.2.2";
   var LANG_KEY = "winglord_lang";
   var ACCENT_KEY = "winglord_accent";
   var ASSET_KEY = "winglord_asset_path";
@@ -16,53 +16,147 @@
   var DEFAULT_LABEL = "[Project AE]/WingLord";
 
   var ACCENTS = {
-    lime:   { color: "#B5F247", ink: "#11130D", tint: "rgba(181, 242, 71, 0.14)" },
-    violet: { color: "#B79CFF", ink: "#141021", tint: "rgba(183, 156, 255, 0.15)" },
-    amber:  { color: "#FBBF24", ink: "#1A1305", tint: "rgba(251, 191, 36, 0.15)" },
-    white:  { color: "#F4F4F5", ink: "#141417", tint: "rgba(244, 244, 245, 0.14)" }
+    lime:   { color: "#B5F247", ink: "#0F120A", tint: "rgba(181, 242, 71, 0.14)" },
+    violet: { color: "#B79CFF", ink: "#120E1F", tint: "rgba(183, 156, 255, 0.15)" },
+    amber:  { color: "#FBBF24", ink: "#181204", tint: "rgba(251, 191, 36, 0.15)" },
+    white:  { color: "#F4F4F5", ink: "#121215", tint: "rgba(244, 244, 245, 0.14)" }
   };
 
   var I18N = {
     en: {
-      settingsTitle: "Settings", aboutTitle: "About", languageLabel: "Language", accentLabel: "Accent",
-      assetsFolderLabel: "Assets Folder", browseTitle: "Select WingLord Assets Folder",
-      browseBtn: "Browse", defaultBtn: "Default", defaultPrefix: "Default: ", customPrefix: "Custom: ",
+      sendAi: "Send to Ai",
+      settingsTitle: "Settings",
+      languageLabel: "Language",
+      accentLabel: "Accent",
+      assetsFolderLabel: "Assets Folder",
+      hubServerLabel: "Local Hub",
+      restartHubBtn: "Restart Hub",
+      browseTitle: "Select WingLord Assets Folder",
+      gifBrowseTitle: "Select Custom GIF (.gif)",
+      browseBtn: "Browse",
+      defaultBtn: "Default",
+      defaultPrefix: "Default: ",
+      customPrefix: "Custom: ",
       fallbackHint: "If .aep is unsaved: Documents/WingLord",
-      advGifToggle: "Transfer GIF Overlay", copyPath: "Copy Path", copied: "Copied",
-      advGifNote: "Advanced: replace transfer.gif (or error.gif) once in this shared folder for both AI & AE, then reload panels.",
-      aboutAeMeta: "After Effects Local Hub | Port 8099",
-      aeLogTitle: "Transfer Log", aeCompEmpty: "No active Comp", aeCompOffline: "Server offline", aeLogEmpty: "No transfers yet",
-      assetSaved: "Assets folder saved.", assetReset: "Reset to default folder.", assetErr: "Could not open folder picker.",
-      idleOk: "Live :8099", idleNoComp: "No Comp", idleOff: "Server off",
-      hover: { refresh: "Refresh status", assets: "Assets folder", restart: "Restart server", clear: "Clear log", hub: "Hub :8099", settings: "Settings", about: "About" },
-      fb: { updated: "Status updated", folder: "Folder opened", saved: "Assets updated", reset: "Default assets", live: "Server live", restarting: "Restarting...", cleared: "Log cleared", lang: "Language: EN", errPort: "Port 8099 busy" }
+      advGifToggle: "Transfer GIF Overlay",
+      gifTransferBtn: "Transfer GIF",
+      gifErrorBtn: "Error GIF",
+      resetBtn: "Reset",
+      copyPath: "Copy Path",
+      copied: "Copied",
+      advGifNote: "Shared single bundle: replacing a GIF updates both AI and AE immediately.",
+      aboutAeMeta: "After Effects Local Hub | kresnadetea (MIT)",
+      aeCompEmpty: "No active Comp",
+      restartRecovery: "Hub Offline. Click to Restart",
+      assetSaved: "Assets folder saved.",
+      assetReset: "Reset to default folder.",
+      assetErr: "Could not open folder picker.",
+      gifSaved: "Custom GIF updated.",
+      gifReset: "Default GIFs restored.",
+      gifInvalid: "Select a valid .gif file.",
+      idleOk: "Live",
+      idleNoComp: "No Comp",
+      idleOff: "Offline",
+      hover: {
+        sendAi: "Send selected AE shapes to Illustrator",
+        refresh: "Refresh Comp status",
+        assets: "Open Assets folder",
+        hub: "Check Local Hub",
+        settings: "Settings & About"
+      },
+      fb: {
+        updated: "Comp synced",
+        folder: "Folder opened",
+        saved: "Assets updated",
+        reset: "Default assets",
+        live: "Hub is live",
+        restarting: "Restarting...",
+        sendingAi: "Sending to Ai...",
+        sentAi: "Sent to Ai",
+        aiNotOpen: "Open WingLord in Illustrator",
+        lang: "Language: EN",
+        errPort: "Local hub port unavailable",
+        pngCreated: function (n) { return n > 1 ? (n + " PNGs created") : "PNG created"; },
+        layersCreated: function (n, pre) {
+          if (pre) return "Pre-comp created (" + n + ")";
+          return n === 1 ? "1 layer created" : (n + " layers created");
+        }
+      }
     },
     id: {
-      settingsTitle: "Pengaturan", aboutTitle: "Tentang", languageLabel: "Bahasa", accentLabel: "Aksen",
-      assetsFolderLabel: "Folder Aset", browseTitle: "Pilih Folder Aset WingLord",
-      browseBtn: "Pilih", defaultBtn: "Default", defaultPrefix: "Default: ", customPrefix: "Custom: ",
+      sendAi: "Kirim ke Ai",
+      settingsTitle: "Pengaturan",
+      languageLabel: "Bahasa",
+      accentLabel: "Aksen",
+      assetsFolderLabel: "Folder Aset",
+      hubServerLabel: "Hub Lokal",
+      restartHubBtn: "Restart Hub",
+      browseTitle: "Pilih Folder Aset WingLord",
+      gifBrowseTitle: "Pilih File GIF Kustom (.gif)",
+      browseBtn: "Pilih",
+      defaultBtn: "Default",
+      defaultPrefix: "Default: ",
+      customPrefix: "Custom: ",
       fallbackHint: "Jika .aep belum disimpan: Documents/WingLord",
-      advGifToggle: "Overlay GIF Transfer", copyPath: "Salin Path", copied: "Tersalin",
-      advGifNote: "Lanjutan: ganti transfer.gif (atau error.gif) sekali di folder bersama ini untuk AI & AE, lalu muat ulang panel.",
-      aboutAeMeta: "Hub Lokal After Effects | Port 8099",
-      aeLogTitle: "Riwayat", aeCompEmpty: "Comp kosong", aeCompOffline: "Server mati", aeLogEmpty: "Belum ada transfer",
-      assetSaved: "Lokasi aset disimpan.", assetReset: "Kembali ke folder default.", assetErr: "Gagal membuka jendela folder.",
-      idleOk: "Aktif :8099", idleNoComp: "Comp kosong", idleOff: "Server mati",
-      hover: { refresh: "Muat ulang", assets: "Folder aset", restart: "Restart server", clear: "Bersihkan log", hub: "Hub :8099", settings: "Pengaturan", about: "Tentang" },
-      fb: { updated: "Status diperbarui", folder: "Folder dibuka", saved: "Folder diperbarui", reset: "Folder default", live: "Server aktif", restarting: "Restart server...", cleared: "Log dibersihkan", lang: "Bahasa: ID", errPort: "Port 8099 dipakai" }
+      advGifToggle: "Overlay GIF Transfer",
+      gifTransferBtn: "Transfer GIF",
+      gifErrorBtn: "Error GIF",
+      resetBtn: "Reset",
+      copyPath: "Salin Path",
+      copied: "Tersalin",
+      advGifNote: "Single bundle bersama: mengganti GIF langsung berlaku untuk AI dan AE.",
+      aboutAeMeta: "Hub Lokal After Effects | kresnadetea (MIT)",
+      aeCompEmpty: "Comp kosong",
+      restartRecovery: "Hub Mati. Klik untuk Restart",
+      assetSaved: "Lokasi aset disimpan.",
+      assetReset: "Kembali ke folder default.",
+      assetErr: "Gagal membuka jendela folder.",
+      gifSaved: "GIF kustom diperbarui.",
+      gifReset: "GIF bawaan dikembalikan.",
+      gifInvalid: "Pilih file .gif yang valid.",
+      idleOk: "Live",
+      idleNoComp: "Comp kosong",
+      idleOff: "Offline",
+      hover: {
+        sendAi: "Kirim Shape Layer terpilih ke Illustrator",
+        refresh: "Muat ulang status Comp",
+        assets: "Buka folder Aset",
+        hub: "Cek Hub Lokal",
+        settings: "Pengaturan & Tentang"
+      },
+      fb: {
+        updated: "Comp diperbarui",
+        folder: "Folder dibuka",
+        saved: "Folder diperbarui",
+        reset: "Folder default",
+        live: "Hub kembali live",
+        restarting: "Restart hub...",
+        sendingAi: "Mengirim ke Ai...",
+        sentAi: "Terkirim ke Ai",
+        aiNotOpen: "Buka WingLord di Illustrator",
+        lang: "Bahasa: ID",
+        errPort: "Port hub lokal sedang dipakai",
+        pngCreated: function (n) { return n > 1 ? (n + " PNG dibuat") : "PNG dibuat"; },
+        layersCreated: function (n, pre) {
+          if (pre) return "Pre-comp dibuat (" + n + ")";
+          return n + " layer dibuat";
+        }
+      }
     }
   };
 
-  function resolveLocalAssetGifPath() {
+  function resolveClientAssetsDir() {
     try {
       var loc = decodeURIComponent(window.location.pathname || "");
       if (process.platform === "win32" && /^\/[A-Za-z]:/.test(loc)) loc = loc.slice(1);
-      var dir = path.dirname(loc);
-      return path.join(dir, "assets", "transfer.gif");
+      return path.join(path.dirname(loc), "assets");
     } catch (e) {
-      return "com.kresnadetea.winglord/client/assets/transfer.gif";
+      return "";
     }
   }
+
+  var assetsDir = resolveClientAssetsDir();
+  var localGifPath = assetsDir ? path.join(assetsDir, "transfer.gif") : "com.kresnadetea.winglord/client/assets/transfer.gif";
 
   var state = {
     lang: (localStorage.getItem(LANG_KEY) === "id") ? "id" : "en",
@@ -75,28 +169,31 @@
     compName: "",
     compWidth: 0,
     compHeight: 0,
-    drawer: null,
+    busy: false,
+    drawerOpen: false,
     hoverBtn: null,
     statusTone: "wait",
     statusText: "",
     bannerMode: null,
-    overlayTimer: null,
-    logs: []
+    overlayTimer: null
   };
 
   var server = null;
   var lastFocusRefresh = 0;
-  var localGifPath = resolveLocalAssetGifPath();
+  var pendingEvents = [];
+  var pendingWaiters = {};
 
-  var btnAbout = document.getElementById("btn-ae-about");
   var btnSettings = document.getElementById("btn-ae-settings");
   var btnHub = document.getElementById("btn-ae-hub");
   var drawerSettings = document.getElementById("ae-drawer-settings");
-  var drawerAbout = document.getElementById("ae-drawer-about");
   var btnCloseSettings = document.getElementById("btn-close-settings");
-  var btnCloseAbout = document.getElementById("btn-close-about");
   var langBtns = document.querySelectorAll(".lang-btn");
   var accentBtns = document.querySelectorAll(".accent-swatch-btn");
+  var elTelemetrySlot = document.getElementById("ae-telemetry-slot");
+  var btnSendAi = document.getElementById("btn-ae-send-ai");
+  var btnRefresh = document.getElementById("btn-ae-refresh");
+  var btnAssets = document.getElementById("btn-ae-assets");
+  var btnRestart = document.getElementById("btn-ae-restart");
   var elAssetMode = document.getElementById("ae-asset-mode");
   var elPathBtn = document.getElementById("ae-btn-path-input");
   var elAssetMsg = document.getElementById("ae-asset-msg");
@@ -104,26 +201,19 @@
   var elAssetReset = document.getElementById("btn-asset-reset");
   var elAssetFallback = document.getElementById("ae-asset-fallback");
   var btnGifToggle = document.getElementById("btn-gif-toggle");
+  var btnGifTransfer = document.getElementById("btn-gif-browse-transfer");
+  var btnGifError = document.getElementById("btn-gif-browse-error");
+  var btnGifReset = document.getElementById("btn-gif-reset");
+  var elGifMsg = document.getElementById("ae-gif-msg");
   var elAdvPath = document.getElementById("ae-adv-path");
   var btnCopyGifPath = document.getElementById("btn-copy-gif-path");
-  var elCompRow = document.getElementById("ae-comp-row");
-  var elAssetStrip = document.getElementById("ae-asset-strip");
-  var elAssetStripText = document.getElementById("ae-asset-strip-text");
-  var btnRefresh = document.getElementById("btn-ae-refresh");
-  var btnAssets = document.getElementById("btn-ae-assets");
-  var btnRestart = document.getElementById("btn-ae-restart");
-  var btnClear = document.getElementById("btn-ae-clear");
-  var elLogTitle = document.getElementById("ae-log-title");
-  var elHistoryCount = document.getElementById("ae-history-count");
-  var elHistoryEmpty = document.getElementById("ae-history-empty");
-  var elHistoryList = document.getElementById("ae-history-list");
   var elOverlay = document.getElementById("ae-transfer-overlay");
   var elOverlayGif = document.getElementById("ae-overlay-gif");
   var elStripToast = document.getElementById("ae-strip-toast");
   var elMicroBar = document.getElementById("ae-micro-bar");
   var elMarker = document.getElementById("ae-strip-marker");
   var elText = document.getElementById("ae-strip-text");
-  var hintBtns = [btnAbout, btnSettings, btnHub, btnRefresh, btnAssets, btnRestart, btnClear];
+  var hintBtns = [btnSettings, btnHub, btnSendAi, btnRefresh, btnAssets];
 
   function t() { return I18N[state.lang] || I18N.en; }
   function escapeForJsxString(str) { return JSON.stringify(String(str || "")); }
@@ -140,15 +230,9 @@
           return;
         }
         try { resolve(JSON.parse(raw)); }
-        catch (err) { resolve({ ok: false, error: "Invalid JSON from host: " + String(raw).slice(0, 80) }); }
+        catch (err) { resolve({ ok: false, error: "Host error: " + String(raw).slice(0, 80) }); }
       });
     });
-  }
-
-  function nowStamp() {
-    var d = new Date();
-    var p = function (n) { return n < 10 ? "0" + n : String(n); };
-    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
   }
 
   function copyTextSafe(text) {
@@ -202,7 +286,7 @@
       return;
     }
     elMarker.style.display = "inline-block";
-    elMarker.className = "micro-diamond is-" + state.statusTone;
+    elMarker.className = "micro-dot is-" + state.statusTone;
     elText.className = "micro-text tabular is-" + state.statusTone;
     elText.textContent = state.statusText;
     elText.title = state.statusText;
@@ -254,84 +338,45 @@
   function setHubIconState(tone) {
     btnHub.classList.remove("state-ok", "state-wait", "state-err");
     btnHub.classList.add("state-" + tone);
-    btnRestart.classList.toggle("is-recovery", tone === "err");
   }
 
-  function addLog(type, message) {
-    for (var k = 0; k < state.logs.length; k++) state.logs[k].fresh = false;
-    state.logs.unshift({ time: nowStamp(), type: type || "SYS", message: String(message || ""), fresh: true });
-    if (state.logs.length > 30) state.logs.pop();
-    renderHistory();
-  }
+  function renderTelemetryAndAssets() {
+    while (elTelemetrySlot.firstChild) elTelemetrySlot.removeChild(elTelemetrySlot.firstChild);
 
-  function renderHistory() {
-    elHistoryCount.textContent = String(state.logs.length);
-    while (elHistoryList.firstChild) elHistoryList.removeChild(elHistoryList.firstChild);
-    if (state.logs.length === 0) {
-      elHistoryEmpty.textContent = t().aeLogEmpty;
-      elHistoryEmpty.hidden = false;
-      elHistoryList.hidden = true;
-      return;
-    }
-    elHistoryEmpty.hidden = true;
-    elHistoryList.hidden = false;
-    for (var i = 0; i < state.logs.length; i++) {
-      var item = state.logs[i];
-      var li = document.createElement("li");
-      var cls = "log-item";
-      if (item.type === "ERR") cls += " is-err";
-      if (item.fresh) cls += " is-fresh";
-      li.className = cls;
-
-      var tm = document.createElement("span");
-      tm.className = "log-time tabular";
-      tm.textContent = item.time;
-
-      var bg = document.createElement("span");
-      bg.className = "log-badge t-" + item.type.toLowerCase();
-      bg.textContent = item.type;
-
-      var ms = document.createElement("span");
-      ms.className = "log-msg";
-      ms.textContent = item.message;
-      ms.title = item.message;
-
-      li.appendChild(tm);
-      li.appendChild(bg);
-      li.appendChild(ms);
-      elHistoryList.appendChild(li);
-    }
-  }
-
-  function renderCompAndAssets() {
-    while (elCompRow.firstChild) elCompRow.removeChild(elCompRow.firstChild);
     if (!state.serverLive) {
-      var errSpan = document.createElement("span");
-      errSpan.className = "comp-err";
-      errSpan.textContent = t().aeCompOffline;
-      elCompRow.appendChild(errSpan);
-    } else if (!state.hasComp) {
-      var waitSpan = document.createElement("span");
-      waitSpan.className = "comp-warn";
-      waitSpan.textContent = t().aeCompEmpty;
-      elCompRow.appendChild(waitSpan);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-restart-pill";
+      btn.textContent = t().restartRecovery;
+      btn.addEventListener("click", function () {
+        setStatus("wait", t().fb.restarting, null);
+        startServer();
+      });
+      elTelemetrySlot.appendChild(btn);
     } else {
-      var n = document.createElement("span");
-      n.className = "comp-name";
-      n.textContent = state.compName;
-      n.title = state.compName;
-      var d = document.createElement("span");
-      d.className = "comp-dim tabular";
-      d.textContent = state.compWidth + " x " + state.compHeight;
-      elCompRow.appendChild(n);
-      elCompRow.appendChild(d);
+      var pill = document.createElement("div");
+      pill.className = "telemetry-pill";
+      if (!state.hasComp) {
+        var waitSpan = document.createElement("span");
+        waitSpan.className = "comp-warn";
+        waitSpan.textContent = t().aeCompEmpty;
+        pill.appendChild(waitSpan);
+      } else {
+        var n = document.createElement("span");
+        n.className = "comp-name";
+        n.textContent = state.compName;
+        n.title = state.compName;
+        var d = document.createElement("span");
+        d.className = "comp-dim tabular";
+        d.textContent = state.compWidth + " x " + state.compHeight;
+        pill.appendChild(n);
+        pill.appendChild(d);
+      }
+      elTelemetrySlot.appendChild(pill);
     }
 
     var isCustom = Boolean(state.customAssetPath);
     var displayPath = state.customAssetPath || state.resolvedAssetDir || DEFAULT_LABEL;
-    elAssetStrip.className = isCustom ? "asset-row is-custom" : "asset-row";
-    elAssetStrip.title = displayPath;
-    elAssetStripText.textContent = displayPath;
     elAssetMode.className = isCustom ? "asset-status-line is-custom" : "asset-status-line is-default";
     elAssetMode.textContent = (isCustom ? t().customPrefix : t().defaultPrefix) + (isCustom ? state.customAssetPath : DEFAULT_LABEL);
     elAssetMode.title = displayPath;
@@ -340,25 +385,20 @@
     elAssetReset.disabled = !isCustom;
   }
 
-  function setDrawer(next) {
-    state.drawer = next;
-    var openSet = next === "settings";
-    var openAbt = next === "about";
-    drawerSettings.classList.toggle("is-open", openSet);
-    drawerSettings.setAttribute("aria-hidden", openSet ? "false" : "true");
-    btnSettings.setAttribute("aria-expanded", openSet ? "true" : "false");
-    drawerAbout.classList.toggle("is-open", openAbt);
-    drawerAbout.setAttribute("aria-hidden", openAbt ? "false" : "true");
-    btnAbout.setAttribute("aria-expanded", openAbt ? "true" : "false");
-    var toggleTab = function (el, allow) {
-      var items = el.querySelectorAll("button, input");
-      for (var i = 0; i < items.length; i++) {
-        if (allow) items[i].removeAttribute("tabindex");
-        else items[i].setAttribute("tabindex", "-1");
-      }
-    };
-    toggleTab(drawerSettings, openSet);
-    toggleTab(drawerAbout, openAbt);
+  function setDrawer(open) {
+    state.drawerOpen = Boolean(open);
+    drawerSettings.classList.toggle("is-open", state.drawerOpen);
+    drawerSettings.setAttribute("aria-hidden", state.drawerOpen ? "false" : "true");
+    btnSettings.setAttribute("aria-expanded", state.drawerOpen ? "true" : "false");
+    if (!state.drawerOpen) {
+      elAssetMsg.textContent = "";
+      elGifMsg.textContent = "";
+    }
+    var items = drawerSettings.querySelectorAll("button, input");
+    for (var i = 0; i < items.length; i++) {
+      if (state.drawerOpen) items[i].removeAttribute("tabindex");
+      else items[i].setAttribute("tabindex", "-1");
+    }
   }
 
   function applyLanguage(lang, announce) {
@@ -373,7 +413,6 @@
     elAssetBrowse.textContent = t().browseBtn;
     elAssetReset.textContent = t().defaultBtn;
     elAssetFallback.textContent = t().fallbackHint;
-    elLogTitle.textContent = t().aeLogTitle;
     for (var b = 0; b < langBtns.length; b++) {
       langBtns[b].setAttribute("aria-pressed", langBtns[b].getAttribute("data-lang") === state.lang ? "true" : "false");
     }
@@ -381,21 +420,16 @@
       var hk = hintBtns[h].getAttribute("data-hint-key");
       if (t().hover[hk]) hintBtns[h].setAttribute("aria-label", t().hover[hk]);
     }
-    renderCompAndAssets();
-    renderHistory();
-    if (announce) setStatus("ok", t().fb.lang, null); else setIdleStatus();
+    renderTelemetryAndAssets();
+    if (announce) setStatus("ok", t().fb.lang, null); else if (!state.bannerMode) setIdleStatus();
   }
 
   async function refreshStatus(silent) {
     var res = await evalHost("winglordGetStatus(" + escapeForJsxString(state.customAssetPath) + ")");
     if (!res || !res.ok) {
       state.hasComp = false;
-      renderCompAndAssets();
-      if (!silent) {
-        var errMsg = (res && res.error) ? res.error : "Host error";
-        setStatus("err", errMsg, null);
-        addLog("ERR", "Host: " + errMsg);
-      }
+      renderTelemetryAndAssets();
+      if (!silent) setStatus("err", (res && res.error) ? res.error : "Host error", null);
       return res;
     }
     state.hasComp = Boolean(res.hasComp);
@@ -403,7 +437,7 @@
     state.compWidth = res.compWidth || 0;
     state.compHeight = res.compHeight || 0;
     state.resolvedAssetDir = res.assetDir || "";
-    renderCompAndAssets();
+    renderTelemetryAndAssets();
     setHubIconState(state.serverLive ? (state.hasComp ? "ok" : "wait") : "err");
     if (!silent) setStatus(state.hasComp ? "ok" : "wait", t().fb.updated, null);
     else if (!state.bannerMode) setIdleStatus();
@@ -443,7 +477,7 @@
           var wantFresh = (req.url || "").indexOf("fresh=1") >= 0 || !state.resolvedAssetDir;
           var st = wantFresh ? await refreshStatus(true) : null;
           sendJson(res, 200, {
-            ok: true, version: VERSION, port: PORT,
+            ok: true, version: VERSION,
             hasComp: wantFresh ? Boolean(st && st.hasComp) : state.hasComp,
             compName: wantFresh ? ((st && st.compName) || "") : state.compName,
             compWidth: wantFresh ? ((st && st.compWidth) || 0) : state.compWidth,
@@ -453,6 +487,35 @@
             lang: state.lang,
             accent: state.accent
           });
+          return;
+        }
+        if (req.method === "GET" && urlPath === "/events") {
+          var nextEvt = pendingEvents.length > 0 ? pendingEvents.shift() : null;
+          if (nextEvt && pendingWaiters[nextEvt.id]) {
+            var w = pendingWaiters[nextEvt.id];
+            if (w.timer) clearTimeout(w.timer);
+            w.pickedUp = true;
+            w.timer = setTimeout(function () {
+              if (pendingWaiters[nextEvt.id]) {
+                var exp = pendingWaiters[nextEvt.id];
+                delete pendingWaiters[nextEvt.id];
+                exp.resolve({ ok: false, error: "Illustrator import timed out" });
+              }
+            }, 20000);
+          }
+          sendJson(res, 200, { ok: true, event: nextEvt });
+          return;
+        }
+        if (req.method === "POST" && urlPath === "/events/ack") {
+          var rawAck = await readBody(req);
+          var parsedAck = JSON.parse(rawAck || "{}");
+          var waiter = pendingWaiters[parsedAck.id];
+          if (waiter) {
+            if (waiter.timer) clearTimeout(waiter.timer);
+            delete pendingWaiters[parsedAck.id];
+            waiter.resolve(parsedAck);
+          }
+          sendJson(res, 200, { ok: true });
           return;
         }
         if (req.method === "POST" && urlPath === "/lang") {
@@ -478,15 +541,11 @@
           if (buildRes && buildRes.ok) {
             var cnt = buildRes.created || 0;
             var isImg = buildRes.mode === "image";
-            var compLbl = buildRes.compName || "Comp";
-            var logMsg = isImg ? ("PNG -> " + compLbl) : (cnt + (cnt === 1 ? " layer" : " layers") + " -> " + compLbl);
-            var bannerTxt = isImg ? "PNG created" : (cnt === 1 ? "1 layer created" : (cnt + " layers created"));
-            addLog(isImg ? "PNG" : "VEC", logMsg);
-            showOverlay("transfer", bannerTxt, 1600);
+            var bannerTxt = isImg ? t().fb.pngCreated(cnt) : t().fb.layersCreated(cnt, Boolean(buildRes.precomposed));
+            showOverlay("transfer", bannerTxt, 1500);
             sendJson(res, 200, buildRes);
           } else {
             var errTxt = (buildRes && buildRes.error) ? buildRes.error : "Push failed";
-            addLog("ERR", errTxt);
             showOverlay("error", errTxt, 1900);
             sendJson(res, 400, { ok: false, error: errTxt });
           }
@@ -495,13 +554,10 @@
         if (req.method === "GET" && urlPath === "/pull") {
           var pullRes = await evalHost("winglordPullSelected()");
           if (pullRes && pullRes.ok) {
-            var lyrName = pullRes.layerName || "Shape";
-            addLog("PULL", lyrName + " -> Illustrator");
-            showOverlay("transfer", "Pull OK", 1400);
+            showOverlay("transfer", t().fb.sentAi, 1400);
             sendJson(res, 200, pullRes);
           } else {
             var pullErr = (pullRes && pullRes.error) ? pullRes.error : "Select an AE Shape Layer";
-            addLog("ERR", pullErr);
             showOverlay("error", pullErr, 1800);
             sendJson(res, 400, { ok: false, error: pullErr });
           }
@@ -509,7 +565,6 @@
         }
         sendJson(res, 404, { ok: false, error: "Endpoint not found" });
       } catch (err) {
-        addLog("ERR", String(err.message || err));
         sendJson(res, 500, { ok: false, error: String(err.message || err) });
       }
     });
@@ -517,17 +572,63 @@
     server.on("error", function (err) {
       state.serverLive = false;
       setHubIconState("err");
-      renderCompAndAssets();
-      var msg = err.code === "EADDRINUSE" ? t().fb.errPort : String(err.message || err);
-      setStatus("err", msg, null);
-      addLog("ERR", msg);
+      renderTelemetryAndAssets();
+      setStatus("err", err.code === "EADDRINUSE" ? t().fb.errPort : String(err.message || err), null);
     });
 
     server.listen(PORT, HOST, function () {
       state.serverLive = true;
-      addLog("SYS", "Hub live :" + PORT);
       refreshStatus(true);
     });
+  }
+
+  async function handleSendToAi() {
+    if (state.busy) return;
+    if (!state.serverLive) {
+      showOverlay("error", t().idleOff, 1700);
+      return;
+    }
+    state.busy = true;
+    btnSendAi.disabled = true;
+    btnSendAi.classList.remove("is-transferring"); void btnSendAi.offsetWidth; btnSendAi.classList.add("is-transferring");
+    showOverlay("transfer", t().fb.sendingAi, 0);
+    try {
+      var pullRes = await evalHost("winglordPullSelected()");
+      if (!pullRes || !pullRes.ok) {
+        showOverlay("error", (pullRes && pullRes.error) ? pullRes.error : "Select an AE Shape Layer", 1800);
+        return;
+      }
+      var evtId = String(Date.now()) + "_" + Math.floor(Math.random() * 10000);
+      var ackPromise = new Promise(function (resolve) {
+        var pickupTimer = setTimeout(function () {
+          if (pendingWaiters[evtId] && !pendingWaiters[evtId].pickedUp) {
+            delete pendingWaiters[evtId];
+            pendingEvents = pendingEvents.filter(function (ev) { return ev.id !== evtId; });
+            resolve({ ok: false, timeout: true });
+          }
+        }, 4000);
+        pendingWaiters[evtId] = {
+          resolve: resolve,
+          timer: pickupTimer,
+          pickedUp: false
+        };
+      });
+      pendingEvents.push({ id: evtId, type: "send_to_ai", data: pullRes });
+      if (pendingEvents.length > 5) pendingEvents.shift();
+
+      var ack = await ackPromise;
+      if (ack && ack.ok) {
+        showOverlay("transfer", t().fb.sentAi, 1500);
+      } else if (ack && ack.timeout) {
+        showOverlay("error", t().fb.aiNotOpen, 2000);
+      } else {
+        showOverlay("error", (ack && ack.error) ? ack.error : "Import failed in Illustrator", 1900);
+      }
+    } finally {
+      setTimeout(function () { btnSendAi.classList.remove("is-transferring"); }, 300);
+      state.busy = false;
+      btnSendAi.disabled = false;
+    }
   }
 
   var pickingFolder = false;
@@ -550,22 +651,74 @@
       }
       if (!usedCep) {
         var res = await evalHost("winglordSelectFolder(" + escapeForJsxString(safeStart) + "," + escapeForJsxString(t().browseTitle) + ")");
-        if (res && res.ok && !res.cancelled && res.path) {
-          pickedPath = String(res.path).trim();
-        } else if (res && !res.ok) {
-          elAssetMsg.className = "asset-msg is-err"; elAssetMsg.textContent = t().assetErr;
-          return;
-        }
+        if (res && res.ok && !res.cancelled && res.path) pickedPath = String(res.path).trim();
+        else if (res && !res.ok) { elAssetMsg.className = "asset-msg is-err"; elAssetMsg.textContent = t().assetErr; return; }
       }
       if (!pickedPath) return;
       state.customAssetPath = pickedPath;
       localStorage.setItem(ASSET_KEY, pickedPath);
       elAssetMsg.className = "asset-msg is-ok"; elAssetMsg.textContent = t().assetSaved;
-      renderCompAndAssets();
+      renderTelemetryAndAssets();
       setStatus("ok", t().fb.saved, null);
-      addLog("SYS", "Assets: " + pickedPath);
     } finally {
       pickingFolder = false;
+    }
+  }
+
+  async function pickAndReplaceGif(targetFilename) {
+    if (!assetsDir) return;
+    var pickedFile = "";
+    var usedCep = false;
+    if (window.cep && window.cep.fs && typeof window.cep.fs.showOpenDialogEx === "function") {
+      try {
+        var dlg = window.cep.fs.showOpenDialogEx(false, false, t().gifBrowseTitle, os.homedir(), ["gif"]);
+        if (dlg && dlg.err === 0) {
+          usedCep = true;
+          if (dlg.data && dlg.data.length > 0) pickedFile = String(dlg.data[0] || "").trim();
+        }
+      } catch (e) {}
+    }
+    if (!usedCep) {
+      var res = await evalHost("winglordSelectGif(" + escapeForJsxString(t().gifBrowseTitle) + ")");
+      if (res && res.ok && !res.cancelled && res.path) pickedFile = String(res.path).trim();
+    }
+    if (!pickedFile) return;
+    var fd = null;
+    try {
+      var head = Buffer.alloc(6);
+      fd = fs.openSync(pickedFile, "r");
+      fs.readSync(fd, head, 0, 6, 0);
+      fs.closeSync(fd);
+      fd = null;
+      var sig = head.toString("ascii");
+      if (sig !== "GIF89a" && sig !== "GIF87a") {
+        elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = t().gifInvalid;
+        return;
+      }
+      fs.copyFileSync(pickedFile, path.join(assetsDir, targetFilename));
+      elGifMsg.className = "asset-msg is-ok"; elGifMsg.textContent = t().gifSaved;
+    } catch (err) {
+      elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = String(err.message || err);
+    } finally {
+      if (fd !== null) {
+        try { fs.closeSync(fd); } catch (ce) {}
+      }
+    }
+  }
+
+  function resetDefaultGifs() {
+    if (!assetsDir) return;
+    try {
+      var defDir = path.join(assetsDir, "defaults");
+      if (fs.existsSync(path.join(defDir, "transfer.gif"))) {
+        fs.copyFileSync(path.join(defDir, "transfer.gif"), path.join(assetsDir, "transfer.gif"));
+      }
+      if (fs.existsSync(path.join(defDir, "error.gif"))) {
+        fs.copyFileSync(path.join(defDir, "error.gif"), path.join(assetsDir, "error.gif"));
+      }
+      elGifMsg.className = "asset-msg is-ok"; elGifMsg.textContent = t().gifReset;
+    } catch (err) {
+      elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = String(err.message || err);
     }
   }
 
@@ -573,18 +726,19 @@
     var st = await refreshStatus(true);
     var target = state.customAssetPath || (st && st.assetDir) || state.resolvedAssetDir || path.join(os.homedir(), "Documents", "WingLord");
     try { fs.mkdirSync(target, { recursive: true }); } catch (e) {}
-    var cmd = process.platform === "win32" ? ("explorer \"" + target.replace(/\//g, "\\") + "\"") : ("open \"" + target + "\"");
-    cp.exec(cmd);
+    if (process.platform === "win32") {
+      cp.execFile("explorer.exe", [target.replace(/\//g, "\\")], function () {});
+    } else {
+      cp.execFile("open", [target], function () {});
+    }
     setStatus("ok", t().fb.folder, null);
-    addLog("SYS", "Open: " + target);
   }
 
   // Event Bindings
-  btnAbout.addEventListener("click", function () { setDrawer(state.drawer === "about" ? null : "about"); });
-  btnSettings.addEventListener("click", function () { setDrawer(state.drawer === "settings" ? null : "settings"); });
-  btnCloseSettings.addEventListener("click", function () { setDrawer(null); btnSettings.focus(); });
-  btnCloseAbout.addEventListener("click", function () { setDrawer(null); btnAbout.focus(); });
+  btnSettings.addEventListener("click", function () { setDrawer(!state.drawerOpen); });
+  btnCloseSettings.addEventListener("click", function () { setDrawer(false); btnSettings.focus(); });
   btnHub.addEventListener("click", function () { refreshStatus(false); });
+  btnSendAi.addEventListener("click", handleSendToAi);
   btnRefresh.addEventListener("click", function () {
     btnRefresh.classList.remove("is-spinning"); void btnRefresh.offsetWidth; btnRefresh.classList.add("is-spinning");
     refreshStatus(false);
@@ -592,13 +746,9 @@
   });
   btnAssets.addEventListener("click", openAssetsFolder);
   btnRestart.addEventListener("click", function () {
+    setDrawer(false);
     setStatus("wait", t().fb.restarting, null);
     startServer();
-  });
-  btnClear.addEventListener("click", function () {
-    state.logs = [];
-    renderHistory();
-    setStatus("ok", t().fb.cleared, null);
   });
   elAssetBrowse.addEventListener("click", pickCustomAssetFolder);
   elPathBtn.addEventListener("click", pickCustomAssetFolder);
@@ -608,9 +758,11 @@
     elAssetMsg.className = "asset-msg is-ok"; elAssetMsg.textContent = t().assetReset;
     refreshStatus(true);
     setStatus("ok", t().fb.reset, null);
-    addLog("SYS", "Assets: " + DEFAULT_LABEL);
   });
   btnGifToggle.addEventListener("click", function () { applyGifToggle(!state.gifOverlayEnabled); });
+  btnGifTransfer.addEventListener("click", function () { pickAndReplaceGif("transfer.gif"); });
+  btnGifError.addEventListener("click", function () { pickAndReplaceGif("error.gif"); });
+  btnGifReset.addEventListener("click", resetDefaultGifs);
   btnCopyGifPath.addEventListener("click", function () {
     copyTextSafe(localGifPath);
     btnCopyGifPath.classList.add("is-copied");
@@ -639,10 +791,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     if (elOverlay.classList.contains("is-visible")) { dismissOverlay(); return; }
-    if (state.drawer) {
-      var prev = state.drawer; setDrawer(null);
-      (prev === "about" ? btnAbout : btnSettings).focus();
-    }
+    if (state.drawerOpen) { setDrawer(false); btnSettings.focus(); }
   });
   window.addEventListener("focus", function () {
     var now = Date.now();

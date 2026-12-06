@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.kresnadetea.winglord" ExtensionBundleVersion="1.1.1" ExtensionBundleName="WingLord" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.kresnadetea.winglord" ExtensionBundleVersion="1.2.2" ExtensionBundleName="WingLord" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.kresnadetea.winglord.panel" Version="1.1.1" />
+    <Extension Id="com.kresnadetea.winglord.panel" Version="1.2.2" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
@@ -33,8 +33,8 @@
           <Type>Panel</Type>
           <Menu>WingLord</Menu>
           <Geometry>
-            <Size><Height>390</Height><Width>256</Width></Size>
-            <MinSize><Height>140</Height><Width>160</Width></MinSize>
+            <Size><Height>176</Height><Width>248</Width></Size>
+            <MinSize><Height>112</Height><Width>160</Width></MinSize>
             <MaxSize><Height>2000</Height><Width>2000</Width></MaxSize>
           </Geometry>
         </UI>
@@ -55,8 +55,8 @@
           <Type>Panel</Type>
           <Menu>WingLord</Menu>
           <Geometry>
-            <Size><Height>268</Height><Width>256</Width></Size>
-            <MinSize><Height>56</Height><Width>160</Width></MinSize>
+            <Size><Height>192</Height><Width>248</Width></Size>
+            <MinSize><Height>50</Height><Width>160</Width></MinSize>
             <MaxSize><Height>2000</Height><Width>2000</Width></MaxSize>
           </Geometry>
         </UI>

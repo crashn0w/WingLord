@@ -1,4 +1,4 @@
-// WingLord v1.1.1 - After Effects ExtendScript Host (ES3)
+// WingLord v1.2.2 - After Effects ExtendScript Host (ES3)
 // Developed by kresnadetea
 
 function wlEscapeStr(s) {
@@ -82,13 +82,7 @@ function wlGetActiveComp() {
         return cached;
       }
     }
-  }
-  for (var i = 1; i <= app.project.numItems; i++) {
-    var it = app.project.item(i);
-    if (it instanceof CompItem) {
-      __wlLastCompId = it.id;
-      return it;
-    }
+    __wlLastCompId = null;
   }
   return null;
 }
@@ -131,6 +125,56 @@ function winglordSelectFolder(startPath, promptText) {
   } catch (e) {
     return wlStringify({ ok: false, error: e.toString() });
   }
+}
+
+function winglordSelectGif(promptText) {
+  try {
+    var picked = File.openDialog(promptText || "Select GIF file", "*.gif");
+    if (!picked) return wlStringify({ ok: true, cancelled: true, path: "" });
+    return wlStringify({ ok: true, cancelled: false, path: picked.fsName });
+  } catch (e) {
+    return wlStringify({ ok: false, error: e.toString() });
+  }
+}
+
+var WL_AE_LABELS = [
+  [181, 56, 56],   // 1 Red
+  [228, 216, 76],  // 2 Yellow
+  [169, 203, 199], // 3 Aqua
+  [229, 188, 201], // 4 Pink
+  [169, 169, 202], // 5 Lavender
+  [231, 193, 158], // 6 Peach
+  [179, 199, 179], // 7 Sea Foam
+  [103, 125, 224], // 8 Blue
+  [74, 164, 76],   // 9 Green
+  [142, 44, 154],  // 10 Purple
+  [232, 146, 13],  // 11 Orange
+  [127, 69, 42],   // 12 Brown
+  [244, 109, 214], // 13 Fuchsia
+  [61, 162, 165],  // 14 Cyan
+  [168, 150, 119], // 15 Sandstone
+  [30, 64, 30]     // 16 Dark Green
+];
+
+function wlApplyLayerLabel(layer, rgb255) {
+  if (!layer || !rgb255 || rgb255.length < 3) return;
+  try {
+    var r = rgb255[0], g = rgb255[1], b = rgb255[2];
+    if (!isFinite(r) || !isFinite(g) || !isFinite(b)) return;
+    var bestIdx = 8;
+    var bestDist = 1e12;
+    for (var i = 0; i < WL_AE_LABELS.length; i++) {
+      var dr = r - WL_AE_LABELS[i][0];
+      var dg = g - WL_AE_LABELS[i][1];
+      var db = b - WL_AE_LABELS[i][2];
+      var dist = dr * dr + dg * dg + db * db;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i + 1;
+      }
+    }
+    layer.label = bestIdx;
+  } catch (e) {}
 }
 
 function wlApplyBlendMode(layer, modeName) {
@@ -233,7 +277,7 @@ function wlPopulateShapeGroup(rootContents, item, offX, offY, useGroupOpacity) {
   }
 }
 
-function wlApplyGradientRamp(layer, grad) {
+function wlApplyGradientRamp(layer, grad, comp) {
   if (!grad || !grad.enabled) return false;
   var fxParade = null;
   try { fxParade = layer.property("ADBE Effect Parade"); } catch (e0) {}
@@ -254,14 +298,17 @@ function wlApplyGradientRamp(layer, grad) {
   }
   if (!fx) return false;
 
+  var ox = (comp && typeof comp.width === "number" && isFinite(comp.width)) ? (comp.width / 2) : 0;
+  var oy = (comp && typeof comp.height === "number" && isFinite(comp.height)) ? (comp.height / 2) : 0;
+
   if (grad.startPoint && grad.startPoint.length >= 2 && isFinite(grad.startPoint[0]) && isFinite(grad.startPoint[1])) {
-    try { fx.property("ADBE Ramp-0001").setValue([grad.startPoint[0], grad.startPoint[1]]); } catch (p1) {}
+    try { fx.property("ADBE Ramp-0001").setValue([grad.startPoint[0] + ox, grad.startPoint[1] + oy]); } catch (p1) {}
   }
   if (grad.startColor && grad.startColor.length >= 3) {
     try { fx.property("ADBE Ramp-0002").setValue([grad.startColor[0], grad.startColor[1], grad.startColor[2], 1]); } catch (p2) {}
   }
   if (grad.endPoint && grad.endPoint.length >= 2 && isFinite(grad.endPoint[0]) && isFinite(grad.endPoint[1])) {
-    try { fx.property("ADBE Ramp-0003").setValue([grad.endPoint[0], grad.endPoint[1]]); } catch (p3) {}
+    try { fx.property("ADBE Ramp-0003").setValue([grad.endPoint[0] + ox, grad.endPoint[1] + oy]); } catch (p3) {}
   }
   if (grad.endColor && grad.endColor.length >= 3) {
     try { fx.property("ADBE Ramp-0004").setValue([grad.endColor[0], grad.endColor[1], grad.endColor[2], 1]); } catch (p4) {}
@@ -283,12 +330,26 @@ function wlCenterLayerAnchor(layer, comp) {
   } catch (e) {}
 }
 
-function wlApplyTrackMatte(layer, matteLayer) {
+function wlApplyTrackMatte(layer, matteLayer, matteId, matteUsedMap, matteList, legacyMattePairs) {
   if (!layer || !matteLayer) return;
   try {
     if (typeof layer.setTrackMatte === "function") {
       layer.setTrackMatte(matteLayer, TrackMatteType.ALPHA);
+      return;
     }
+    var assigned = matteLayer;
+    if (matteUsedMap && matteId) {
+      if (matteUsedMap[matteId]) {
+        assigned = matteLayer.duplicate();
+        assigned.enabled = false;
+        if (matteList) matteList.push(assigned);
+      } else {
+        matteUsedMap[matteId] = true;
+      }
+    }
+    try { assigned.moveBefore(layer); } catch (me) {}
+    try { layer.trackMatteType = TrackMatteType.ALPHA; } catch (te) {}
+    if (legacyMattePairs) legacyMattePairs.push({ matte: assigned, target: layer });
   } catch (e) {}
 }
 
@@ -396,11 +457,31 @@ function winglordBuildFromFile(filePath, customAssetPath) {
   var opts = payload.options || {};
   var splitLayers = opts.split !== false;
   var centerAnchor = opts.center !== false;
+  var wantPrecomp = Boolean(opts.precomp);
   var createdCount = 0;
   var matteLayerMap = {};
+  var matteUsedMap = {};
+  var matteList = [];
+  var legacyMattePairs = [];
   var builtLayers = [];
+  var precomposed = false;
+  var precompName = "";
 
-  app.beginUndoGroup("WingLord Push");
+  // Capture topmost currently selected layer for smart placement
+  var topSelectedLayer = null;
+  try {
+    if (comp.selectedLayers && comp.selectedLayers.length > 0) {
+      var minIdx = 999999;
+      for (var si = 0; si < comp.selectedLayers.length; si++) {
+        if (comp.selectedLayers[si].index < minIdx) {
+          minIdx = comp.selectedLayers[si].index;
+          topSelectedLayer = comp.selectedLayers[si];
+        }
+      }
+    }
+  } catch (selErr) {}
+
+  app.beginUndoGroup(wantPrecomp ? "WingLord Push Pre-comp" : "WingLord Push");
   try {
     for (var mId in mattes) {
       if (!mattes.hasOwnProperty(mId)) continue;
@@ -413,6 +494,7 @@ function winglordBuildFromFile(filePath, customAssetPath) {
       if (centerAnchor) wlCenterLayerAnchor(mLayer, comp);
       mLayer.enabled = false;
       matteLayerMap[mId] = mLayer;
+      matteList.push(mLayer);
     }
 
     function flushMergedBatch(batch) {
@@ -425,8 +507,9 @@ function winglordBuildFromFile(filePath, customAssetPath) {
         wlPopulateShapeGroup(rootC, batch[b], 0, 0, true);
       }
       if (centerAnchor) wlCenterLayerAnchor(shapeLayer, comp);
+      if (batch[0].layerColor) wlApplyLayerLabel(shapeLayer, batch[0].layerColor);
       if (batch[0].clipGroupId && matteLayerMap[batch[0].clipGroupId]) {
-        wlApplyTrackMatte(shapeLayer, matteLayerMap[batch[0].clipGroupId]);
+        wlApplyTrackMatte(shapeLayer, matteLayerMap[batch[0].clipGroupId], batch[0].clipGroupId, matteUsedMap, matteList, legacyMattePairs);
       }
       builtLayers.push(shapeLayer);
       createdCount++;
@@ -456,20 +539,61 @@ function winglordBuildFromFile(filePath, customAssetPath) {
       }
 
       if (item.type === "shape") {
+        var hasGrad = Boolean(item.gradient && item.gradient.enabled);
+        var hasStroke = Boolean(item.stroke && item.stroke.enabled);
         var sl = comp.layers.addShape();
         sl.name = item.name || "Shape";
         sl.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
         var rc = sl.property("ADBE Root Vectors Group");
-        wlPopulateShapeGroup(rc, item, 0, 0, false);
+        if (hasGrad && hasStroke) {
+          var fillOnlyItem = {
+            name: item.name || "Shape",
+            paths: item.paths,
+            fill: item.fill,
+            stroke: { enabled: false },
+            opacity: item.opacity
+          };
+          wlPopulateShapeGroup(rc, fillOnlyItem, 0, 0, false);
+        } else {
+          wlPopulateShapeGroup(rc, item, 0, 0, false);
+        }
         if (centerAnchor) wlCenterLayerAnchor(sl, comp);
         if (typeof item.opacity === "number") sl.property("ADBE Transform Group").property("ADBE Opacity").setValue(item.opacity);
-        if (item.gradient && item.gradient.enabled) wlApplyGradientRamp(sl, item.gradient);
+        if (hasGrad) wlApplyGradientRamp(sl, item.gradient, comp);
         wlApplyBlendMode(sl, item.blendMode);
-        if (item.clipGroupId && matteLayerMap[item.clipGroupId]) wlApplyTrackMatte(sl, matteLayerMap[item.clipGroupId]);
+        if (item.layerColor) wlApplyLayerLabel(sl, item.layerColor);
+        if (item.clipGroupId && matteLayerMap[item.clipGroupId]) {
+          wlApplyTrackMatte(sl, matteLayerMap[item.clipGroupId], item.clipGroupId, matteUsedMap, matteList, legacyMattePairs);
+        }
         builtLayers.push(sl);
         createdCount++;
+
+        if (hasGrad && hasStroke) {
+          var stl = comp.layers.addShape();
+          stl.name = (item.name || "Shape") + " [Stroke]";
+          stl.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
+          var stRc = stl.property("ADBE Root Vectors Group");
+          var strokeOnlyItem = {
+            name: (item.name || "Shape") + " Stroke",
+            paths: item.paths,
+            fill: { enabled: false },
+            stroke: item.stroke,
+            opacity: item.opacity
+          };
+          wlPopulateShapeGroup(stRc, strokeOnlyItem, 0, 0, false);
+          if (centerAnchor) wlCenterLayerAnchor(stl, comp);
+          if (typeof item.opacity === "number") stl.property("ADBE Transform Group").property("ADBE Opacity").setValue(item.opacity);
+          wlApplyBlendMode(stl, item.blendMode);
+          if (item.layerColor) wlApplyLayerLabel(stl, item.layerColor);
+          try { stl.parent = sl; } catch (parErr) {}
+          if (item.clipGroupId && matteLayerMap[item.clipGroupId]) {
+            wlApplyTrackMatte(stl, matteLayerMap[item.clipGroupId], item.clipGroupId, matteUsedMap, matteList, legacyMattePairs);
+          }
+          builtLayers.push(stl);
+          createdCount++;
+        }
       } else if (item.type === "text") {
-        var cleanText = String(item.text || "").replace(/\u0003/g, "\r");
+        var cleanText = String(item.text || "").replace(/\r\n/g, "\r").replace(/[\u0003\n]/g, "\r");
         var tl = null;
         if (item.isBoxText && item.boxSize && item.boxSize.length === 2 && item.boxSize[0] > 0 && item.boxSize[1] > 0) {
           try { tl = comp.layers.addBoxText([item.boxSize[0], item.boxSize[1]], cleanText); } catch (bte) { tl = null; }
@@ -531,6 +655,7 @@ function winglordBuildFromFile(filePath, customAssetPath) {
           } catch (rotErr) {}
         }
         var targetPos = item.position || [comp.width / 2, comp.height / 2];
+        var textRot = (typeof item.rotation === "number" && isFinite(item.rotation)) ? item.rotation : 0;
         var tTr = tl.property("ADBE Transform Group");
         try {
           if (item.isBoxText) {
@@ -544,15 +669,24 @@ function winglordBuildFromFile(filePath, customAssetPath) {
               tTr.property("ADBE Anchor Point").setValue([tCx, tCy]);
               tTr.property("ADBE Position").setValue(targetPos);
             } else {
-              tTr.property("ADBE Position").setValue([targetPos[0] - tCx, targetPos[1] - tCy]);
+              var rRad = (textRot * Math.PI) / 180;
+              var cosR = Math.cos(rRad);
+              var sinR = Math.sin(rRad);
+              var rotCx = tCx * cosR - tCy * sinR;
+              var rotCy = tCx * sinR + tCy * cosR;
+              tTr.property("ADBE Position").setValue([targetPos[0] - rotCx, targetPos[1] - rotCy]);
             }
           }
+          if (Math.abs(textRot) > 0.01) tTr.property("ADBE Rotate Z").setValue(textRot);
         } catch (tpe) {
           tTr.property("ADBE Position").setValue(targetPos);
         }
         if (typeof item.opacity === "number") tTr.property("ADBE Opacity").setValue(item.opacity);
         wlApplyBlendMode(tl, item.blendMode);
-        if (item.clipGroupId && matteLayerMap[item.clipGroupId]) wlApplyTrackMatte(tl, matteLayerMap[item.clipGroupId]);
+        if (item.layerColor) wlApplyLayerLabel(tl, item.layerColor);
+        if (item.clipGroupId && matteLayerMap[item.clipGroupId]) {
+          wlApplyTrackMatte(tl, matteLayerMap[item.clipGroupId], item.clipGroupId, matteUsedMap, matteList, legacyMattePairs);
+        }
         builtLayers.push(tl);
         createdCount++;
       } else if (item.type === "image") {
@@ -569,15 +703,23 @@ function winglordBuildFromFile(filePath, customAssetPath) {
         if (item.exportScale && item.exportScale > 0) {
           sx = 100 / item.exportScale;
           sy = 100 / item.exportScale;
+        } else if (item.matrixScale && item.matrixScale.length >= 2 && isFinite(item.matrixScale[0]) && isFinite(item.matrixScale[1]) && Math.abs(item.matrixScale[0]) > 0.001 && Math.abs(item.matrixScale[1]) > 0.001 && (Math.abs(item.rotation || 0) > 0.01 || item.flipped)) {
+          sx = item.matrixScale[0];
+          sy = item.matrixScale[1];
         } else if (item.width && item.height && footage.width > 0 && footage.height > 0) {
           sx = (item.width / footage.width) * 100;
           sy = (item.height / footage.height) * 100;
         }
         tr.property("ADBE Scale").setValue([sx, sy]);
-        if (typeof item.rotation === "number") tr.property("ADBE Rotate Z").setValue(item.rotation);
+        if (typeof item.rotation === "number" && isFinite(item.rotation) && Math.abs(item.rotation) > 0.01) {
+          tr.property("ADBE Rotate Z").setValue(item.rotation);
+        }
         if (typeof item.opacity === "number") tr.property("ADBE Opacity").setValue(item.opacity);
         wlApplyBlendMode(il, item.blendMode);
-        if (item.clipGroupId && matteLayerMap[item.clipGroupId]) wlApplyTrackMatte(il, matteLayerMap[item.clipGroupId]);
+        if (item.layerColor) wlApplyLayerLabel(il, item.layerColor);
+        if (item.clipGroupId && matteLayerMap[item.clipGroupId]) {
+          wlApplyTrackMatte(il, matteLayerMap[item.clipGroupId], item.clipGroupId, matteUsedMap, matteList, legacyMattePairs);
+        }
         builtLayers.push(il);
         createdCount++;
       }
@@ -587,9 +729,77 @@ function winglordBuildFromFile(filePath, customAssetPath) {
       flushMergedBatch(mergeBatch);
     }
 
+    // Shift+Push: Pre-compose all newly built layers (+ track mattes)
+    var finalSelection = builtLayers;
+    if (wantPrecomp && builtLayers.length > 0) {
+      try {
+        var idxMap = {};
+        var idxArr = [];
+        for (var ml = 0; ml < matteList.length; ml++) {
+          var mi = matteList[ml].index;
+          if (!idxMap[mi]) { idxMap[mi] = true; idxArr.push(mi); }
+        }
+        for (var bl = 0; bl < builtLayers.length; bl++) {
+          var bi = builtLayers[bl].index;
+          if (!idxMap[bi]) { idxMap[bi] = true; idxArr.push(bi); }
+        }
+        idxArr.sort(function (a, b) { return a - b; });
+        var baseName = (payload.docName ? String(payload.docName).replace(/\.[^.]+$/, "") : "WingLord") + "_Precomp";
+        var preCompItem = comp.layers.precompose(idxArr, baseName, true);
+        var preLayer = null;
+        for (var pl = 1; pl <= comp.numLayers; pl++) {
+          if (comp.layer(pl).source === preCompItem) {
+            preLayer = comp.layer(pl);
+            break;
+          }
+        }
+        if (preLayer) {
+          if (items.length > 0 && items[0].layerColor) wlApplyLayerLabel(preLayer, items[0].layerColor);
+          if (topSelectedLayer) {
+            try { preLayer.moveBefore(topSelectedLayer); } catch (pmErr) {}
+          }
+          finalSelection = [preLayer];
+          precomposed = true;
+          precompName = baseName;
+        }
+      } catch (pcErr) {
+        precomposed = false;
+      }
+    } else if (topSelectedLayer && builtLayers.length > 0) {
+      // Smart placement: move pushed stack right above the previously selected layer
+      try {
+        builtLayers[0].moveBefore(topSelectedLayer);
+        for (var mv = 1; mv < builtLayers.length; mv++) {
+          builtLayers[mv].moveBefore(builtLayers[mv - 1]);
+        }
+        if (legacyMattePairs.length > 0) {
+          for (var lp = 0; lp < legacyMattePairs.length; lp++) {
+            try { legacyMattePairs[lp].matte.moveBefore(legacyMattePairs[lp].target); } catch (lpErr) {}
+          }
+        } else {
+          var topBuilt = builtLayers[builtLayers.length - 1];
+          for (var mm = 0; mm < matteList.length; mm++) {
+            try { matteList[mm].moveBefore(topBuilt); } catch (mmErr) {}
+          }
+        }
+      } catch (mvErr) {}
+    }
+
+    // Auto-select newly created layers (or resulting Pre-comp)
+    try {
+      for (var ds = 1; ds <= comp.numLayers; ds++) {
+        try { comp.layer(ds).selected = false; } catch (de) {}
+      }
+      for (var fsIdx = 0; fsIdx < finalSelection.length; fsIdx++) {
+        try { finalSelection[fsIdx].selected = true; } catch (se) {}
+      }
+    } catch (autoSelErr) {}
+
     return wlStringify({
       ok: true,
       created: createdCount,
+      precomposed: precomposed,
+      precompName: precompName,
       mode: payload.mode || "vector",
       compName: comp.name
     });
@@ -600,6 +810,188 @@ function winglordBuildFromFile(filePath, customAssetPath) {
   }
 }
 
+// 2D Affine Matrix Helpers (ES3) for accurate Pull of Bezier & Parametric Shapes
+function wlMatIdentity() {
+  return [1, 0, 0, 1, 0, 0];
+}
+
+function wlMatMul(m1, m2) {
+  return [
+    m1[0] * m2[0] + m1[2] * m2[1],
+    m1[1] * m2[0] + m1[3] * m2[1],
+    m1[0] * m2[2] + m1[2] * m2[3],
+    m1[1] * m2[2] + m1[3] * m2[3],
+    m1[0] * m2[4] + m1[2] * m2[5] + m1[4],
+    m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+  ];
+}
+
+function wlMakeAeTransformMat(pos, anc, scl, rotDeg) {
+  var px = pos ? pos[0] : 0;
+  var py = pos ? pos[1] : 0;
+  var ax = anc ? anc[0] : 0;
+  var ay = anc ? anc[1] : 0;
+  var sx = scl ? (scl[0] / 100) : 1;
+  var sy = scl ? (scl[1] / 100) : 1;
+  var rad = ((rotDeg || 0) * Math.PI) / 180;
+  var c = Math.cos(rad);
+  var s = Math.sin(rad);
+  // T(pos) * R(rot) * S(scale) * T(-anc)
+  var a = c * sx;
+  var b = s * sx;
+  var cc = -s * sy;
+  var d = c * sy;
+  var tx = px - (a * ax + cc * ay);
+  var ty = py - (b * ax + d * ay);
+  return [a, b, cc, d, tx, ty];
+}
+
+function wlApplyPt(m, x, y) {
+  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+}
+
+function wlApplyVec(m, dx, dy) {
+  return [m[0] * dx + m[2] * dy, m[1] * dx + m[3] * dy];
+}
+
+function wlMatScaleFactor(m) {
+  var sx = Math.sqrt(m[0] * m[0] + m[1] * m[1]);
+  var sy = Math.sqrt(m[2] * m[2] + m[3] * m[3]);
+  var avg = (sx + sy) * 0.5;
+  return (isFinite(avg) && avg > 0.0001) ? avg : 1;
+}
+
+function wlGetLayerWorldMat(layer) {
+  var chain = [];
+  var cur = layer;
+  var guard = 0;
+  while (cur && guard < 64) {
+    chain.push(cur);
+    cur = cur.parent;
+    guard++;
+  }
+  var world = wlMatIdentity();
+  for (var c = chain.length - 1; c >= 0; c--) {
+    var lyr = chain[c];
+    var tr = lyr.property("ADBE Transform Group");
+    if (!tr) continue;
+    var lPos = tr.property("ADBE Position").value;
+    var lAnc = tr.property("ADBE Anchor Point").value;
+    var lScl = tr.property("ADBE Scale").value;
+    var lRot = 0;
+    try { lRot = tr.property("ADBE Rotate Z").value || 0; } catch (rErr) {}
+    world = wlMatMul(world, wlMakeAeTransformMat(lPos, lAnc, lScl, lRot));
+  }
+  return world;
+}
+
+function wlTransformPathData(verts, inT, outT, closed, mat) {
+  var tv = [];
+  var ti = [];
+  var to = [];
+  for (var v = 0; v < verts.length; v++) {
+    tv.push(wlApplyPt(mat, verts[v][0], verts[v][1]));
+    ti.push(wlApplyVec(mat, inT[v][0], inT[v][1]));
+    to.push(wlApplyVec(mat, outT[v][0], outT[v][1]));
+  }
+  return { vertices: tv, inTangents: ti, outTangents: to, closed: Boolean(closed) };
+}
+
+function wlPaintSig(fillCol, strokeCol, strokeW) {
+  var f = fillCol ? (Math.round(fillCol[0] * 1000) + "," + Math.round(fillCol[1] * 1000) + "," + Math.round(fillCol[2] * 1000)) : "N";
+  var s = (strokeCol && strokeW > 0) ? (Math.round(strokeCol[0] * 1000) + "," + Math.round(strokeCol[1] * 1000) + "," + Math.round(strokeCol[2] * 1000) + ":" + Math.round(strokeW * 100)) : "N";
+  return f + "|" + s;
+}
+
+function wlBuildRectBezier(w, h, cx, cy, roundness) {
+  var hw = Math.abs(w) / 2;
+  var hh = Math.abs(h) / 2;
+  var r = Math.max(0, Math.min(roundness || 0, Math.min(hw, hh)));
+  if (r <= 0.05) {
+    return {
+      vertices: [
+        [cx - hw, cy - hh],
+        [cx + hw, cy - hh],
+        [cx + hw, cy + hh],
+        [cx - hw, cy + hh]
+      ],
+      inTangents: [[0, 0], [0, 0], [0, 0], [0, 0]],
+      outTangents: [[0, 0], [0, 0], [0, 0], [0, 0]]
+    };
+  }
+  var k = r * 0.55228475;
+  var x0 = cx - hw, x1 = cx + hw;
+  var y0 = cy - hh, y1 = cy + hh;
+  return {
+    vertices: [
+      [x0 + r, y0], [x1 - r, y0],
+      [x1, y0 + r], [x1, y1 - r],
+      [x1 - r, y1], [x0 + r, y1],
+      [x0, y1 - r], [x0, y0 + r]
+    ],
+    inTangents: [
+      [-k, 0], [0, 0],
+      [0, -k], [0, 0],
+      [k, 0], [0, 0],
+      [0, k], [0, 0]
+    ],
+    outTangents: [
+      [0, 0], [k, 0],
+      [0, 0], [0, k],
+      [0, 0], [-k, 0],
+      [0, 0], [0, -k]
+    ]
+  };
+}
+
+function wlBuildEllipseBezier(w, h, cx, cy) {
+  var rx = Math.abs(w) / 2;
+  var ry = Math.abs(h) / 2;
+  var kx = rx * 0.55228475;
+  var ky = ry * 0.55228475;
+  return {
+    vertices: [
+      [cx, cy - ry],
+      [cx + rx, cy],
+      [cx, cy + ry],
+      [cx - rx, cy]
+    ],
+    inTangents: [
+      [-kx, 0], [0, -ky], [kx, 0], [0, ky]
+    ],
+    outTangents: [
+      [kx, 0], [0, ky], [-kx, 0], [0, -ky]
+    ]
+  };
+}
+
+function wlBuildPolystarBezier(starType, points, cx, cy, rotDeg, outerR, innerR) {
+  var n = Math.max(3, Math.round(points || 5));
+  var baseRad = ((rotDeg || 0) - 90) * Math.PI / 180;
+  var verts = [];
+  var inT = [];
+  var outT = [];
+  if (starType === 1) {
+    var step = Math.PI / n;
+    for (var i = 0; i < n * 2; i++) {
+      var rad = (i % 2 === 0) ? outerR : innerR;
+      var ang = baseRad + i * step;
+      verts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad]);
+      inT.push([0, 0]);
+      outT.push([0, 0]);
+    }
+  } else {
+    var pStep = (Math.PI * 2) / n;
+    for (var j = 0; j < n; j++) {
+      var pAng = baseRad + j * pStep;
+      verts.push([cx + Math.cos(pAng) * outerR, cy + Math.sin(pAng) * outerR]);
+      inT.push([0, 0]);
+      outT.push([0, 0]);
+    }
+  }
+  return { vertices: verts, inTangents: inT, outTangents: outT };
+}
+
 function winglordPullSelected() {
   try {
     var comp = wlGetActiveComp();
@@ -607,58 +999,169 @@ function winglordPullSelected() {
     if (!comp.selectedLayers || comp.selectedLayers.length === 0) {
       return wlStringify({ ok: false, error: "Select at least 1 Shape Layer in AE." });
     }
-    var layer = comp.selectedLayers[0];
-    var root = layer.property("ADBE Root Vectors Group");
-    if (!root) return wlStringify({ ok: false, error: "Selected layer is not a Shape Layer." });
 
-    var tr = layer.property("ADBE Transform Group");
-    var pos = tr.property("ADBE Position").value;
-    var anc = tr.property("ADBE Anchor Point").value;
-    var scl = tr.property("ADBE Scale").value;
-    var sx = scl[0] / 100;
-    var sy = scl[1] / 100;
+    // Collect selected Shape Layers sorted bottom-to-top (highest index first) so stacking order matches in AI
+    var shapeLayers = [];
+    for (var sl = 0; sl < comp.selectedLayers.length; sl++) {
+      var cand = comp.selectedLayers[sl];
+      if (cand && cand.property("ADBE Root Vectors Group")) {
+        shapeLayers.push(cand);
+      }
+    }
+    if (shapeLayers.length === 0) {
+      return wlStringify({ ok: false, error: "Selected layer is not a Shape Layer." });
+    }
+    shapeLayers.sort(function (a, b) { return b.index - a.index; });
+
     var shapesOut = [];
 
-    function collectShapes(group, fillCol, strokeCol, strokeW) {
-      var localFill = fillCol;
-      var localStroke = strokeCol;
-      var localStrokeW = strokeW;
-      for (var k = 1; k <= group.numProperties; k++) {
-        var pr = group.property(k);
-        if (pr.matchName === "ADBE Vector Graphic - Fill" && pr.enabled) {
-          var fc = pr.property("ADBE Vector Fill Color").value;
-          localFill = [fc[0], fc[1], fc[2]];
-        } else if (pr.matchName === "ADBE Vector Graphic - Stroke" && pr.enabled) {
-          var sc = pr.property("ADBE Vector Stroke Color").value;
-          localStroke = [sc[0], sc[1], sc[2]];
-          localStrokeW = pr.property("ADBE Vector Stroke Width").value;
-        }
-      }
-      for (var i = 1; i <= group.numProperties; i++) {
-        var p = group.property(i);
-        if (p.matchName === "ADBE Vector Group") {
-          collectShapes(p.property("ADBE Vectors Group"), localFill, localStroke, localStrokeW);
-        } else if (p.matchName === "ADBE Vector Shape - Group") {
-          var sh = p.property("ADBE Vector Shape").value;
-          var verts = [];
-          var inT = [];
-          var outT = [];
-          for (var v = 0; v < sh.vertices.length; v++) {
-            verts.push([(sh.vertices[v][0] - anc[0]) * sx + pos[0], (sh.vertices[v][1] - anc[1]) * sy + pos[1]]);
-            inT.push([sh.inTangents[v][0] * sx, sh.inTangents[v][1] * sy]);
-            outT.push([sh.outTangents[v][0] * sx, sh.outTangents[v][1] * sy]);
+    for (var li = 0; li < shapeLayers.length; li++) {
+      var layer = shapeLayers[li];
+      var root = layer.property("ADBE Root Vectors Group");
+      var layerMat = wlGetLayerWorldMat(layer);
+
+      function resolvePaintAfter(group, propIdx, fallbackFill, fallbackStroke, fallbackStrokeW) {
+        var fCol = null;
+        var sCol = null;
+        var sW = 0;
+        var foundFill = false;
+        var foundStroke = false;
+        for (var k = propIdx + 1; k <= group.numProperties; k++) {
+          var pr = group.property(k);
+          if (!pr.enabled) continue;
+          if (!foundFill && pr.matchName === "ADBE Vector Graphic - Fill") {
+            var fc = pr.property("ADBE Vector Fill Color").value;
+            fCol = [fc[0], fc[1], fc[2]];
+            foundFill = true;
+          } else if (!foundStroke && pr.matchName === "ADBE Vector Graphic - Stroke") {
+            var sc = pr.property("ADBE Vector Stroke Color").value;
+            sCol = [sc[0], sc[1], sc[2]];
+            sW = pr.property("ADBE Vector Stroke Width").value;
+            foundStroke = true;
           }
+          if (foundFill && foundStroke) break;
+        }
+        return {
+          fillColor: foundFill ? fCol : fallbackFill,
+          strokeColor: foundStroke ? sCol : fallbackStroke,
+          strokeWidth: foundStroke ? sW : fallbackStrokeW
+        };
+      }
+
+      function flushLeafBatch(batch) {
+        if (!batch || batch.paths.length === 0) return;
+        if (batch.paths.length === 1) {
+          var single = batch.paths[0];
           shapesOut.push({
-            vertices: verts, inTangents: inT, outTangents: outT, closed: sh.closed,
-            fillColor: localFill, strokeColor: localStroke, strokeWidth: localStrokeW
+            name: batch.name,
+            vertices: single.vertices,
+            inTangents: single.inTangents,
+            outTangents: single.outTangents,
+            closed: single.closed,
+            fillColor: batch.fillColor,
+            strokeColor: batch.strokeColor,
+            strokeWidth: batch.strokeWidth
+          });
+        } else {
+          shapesOut.push({
+            name: batch.name,
+            paths: batch.paths,
+            fillColor: batch.fillColor,
+            strokeColor: batch.strokeColor,
+            strokeWidth: batch.strokeWidth
           });
         }
       }
+
+      function collectShapes(group, fillCol, strokeCol, strokeW, parentMat, lyrName) {
+        var scaleFactor = wlMatScaleFactor(parentMat);
+        var leafBatch = null;
+
+        for (var i = group.numProperties; i >= 1; i--) {
+          var p = group.property(i);
+          if (!p.enabled) continue;
+          var mn = p.matchName;
+
+          if (mn === "ADBE Vector Group") {
+            if (leafBatch) { flushLeafBatch(leafBatch); leafBatch = null; }
+            var curMat = parentMat;
+            try {
+              var gtr = p.property("ADBE Vector Transform Group");
+              if (gtr) {
+                var gp = gtr.property("ADBE Vector Position").value;
+                var ga = gtr.property("ADBE Vector Anchor").value;
+                var gs = gtr.property("ADBE Vector Scale").value;
+                var gr = gtr.property("ADBE Vector Rotation").value || 0;
+                curMat = wlMatMul(parentMat, wlMakeAeTransformMat(gp, ga, gs, gr));
+              }
+            } catch (gtErr) {}
+            var grpPaint = resolvePaintAfter(group, i, fillCol, strokeCol, strokeW);
+            var subName = (p.name && p.name !== "Group 1") ? p.name : lyrName;
+            collectShapes(p.property("ADBE Vectors Group"), grpPaint.fillColor, grpPaint.strokeColor, grpPaint.strokeWidth, curMat, subName);
+          } else if (mn === "ADBE Vector Shape - Group" || mn === "ADBE Vector Shape - Rect" || mn === "ADBE Vector Shape - Ellipse" || mn === "ADBE Vector Shape - Star") {
+            var pd = null;
+            if (mn === "ADBE Vector Shape - Group") {
+              var sh = p.property("ADBE Vector Shape").value;
+              pd = wlTransformPathData(sh.vertices, sh.inTangents, sh.outTangents, sh.closed, parentMat);
+            } else if (mn === "ADBE Vector Shape - Rect") {
+              var rSize = p.property("ADBE Vector Rect Size").value;
+              var rPos = p.property("ADBE Vector Rect Position").value;
+              var rRad = p.property("ADBE Vector Rect Roundness").value;
+              var rb = wlBuildRectBezier(rSize[0], rSize[1], rPos[0], rPos[1], rRad);
+              pd = wlTransformPathData(rb.vertices, rb.inTangents, rb.outTangents, true, parentMat);
+            } else if (mn === "ADBE Vector Shape - Ellipse") {
+              var eSize = p.property("ADBE Vector Ellipse Size").value;
+              var ePos = p.property("ADBE Vector Ellipse Position").value;
+              var eb = wlBuildEllipseBezier(eSize[0], eSize[1], ePos[0], ePos[1]);
+              pd = wlTransformPathData(eb.vertices, eb.inTangents, eb.outTangents, true, parentMat);
+            } else if (mn === "ADBE Vector Shape - Star") {
+              var sType = p.property("ADBE Vector Star Type").value;
+              var sPts = p.property("ADBE Vector Star Points").value;
+              var sPos = p.property("ADBE Vector Star Position").value;
+              var sRot = p.property("ADBE Vector Star Rotation").value;
+              var sOut = p.property("ADBE Vector Star Outer Radius").value;
+              var sIn = sOut * 0.5;
+              try { sIn = p.property("ADBE Vector Star Inner Radius").value; } catch (siErr) {}
+              var sb = wlBuildPolystarBezier(sType, sPts, sPos[0], sPos[1], sRot, sOut, sIn);
+              pd = wlTransformPathData(sb.vertices, sb.inTangents, sb.outTangents, true, parentMat);
+            }
+            if (pd) {
+              var paint = resolvePaintAfter(group, i, fillCol, strokeCol, strokeW);
+              var scaledSW = (paint.strokeWidth && paint.strokeWidth > 0) ? (paint.strokeWidth * scaleFactor) : 0;
+              var sig = wlPaintSig(paint.fillColor, paint.strokeColor, scaledSW);
+              if (leafBatch && leafBatch.sig === sig) {
+                leafBatch.paths.push(pd);
+              } else {
+                if (leafBatch) flushLeafBatch(leafBatch);
+                leafBatch = {
+                  sig: sig,
+                  name: lyrName,
+                  fillColor: paint.fillColor,
+                  strokeColor: paint.strokeColor,
+                  strokeWidth: scaledSW,
+                  paths: [pd]
+                };
+              }
+            }
+          }
+        }
+        if (leafBatch) flushLeafBatch(leafBatch);
+      }
+
+      collectShapes(root, null, null, 0, layerMat, layer.name);
     }
 
-    collectShapes(root, null, null, 0);
-    if (shapesOut.length === 0) return wlStringify({ ok: false, error: "No Bezier path found (convert parametric shapes to Bezier Path first)." });
-    return wlStringify({ ok: true, layerName: layer.name, compWidth: comp.width, compHeight: comp.height, shapes: shapesOut });
+    if (shapesOut.length === 0) {
+      return wlStringify({ ok: false, error: "No transferable vector paths found in selected Shape Layer(s)." });
+    }
+    return wlStringify({
+      ok: true,
+      layerName: shapeLayers[shapeLayers.length - 1].name,
+      layerCount: shapeLayers.length,
+      compWidth: comp.width,
+      compHeight: comp.height,
+      shapes: shapesOut
+    });
   } catch (e) {
     return wlStringify({ ok: false, error: e.toString() });
   }
