@@ -1,4 +1,4 @@
-// WingLord v1.1.1 - Illustrator ExtendScript Host (ES3)
+// WingLord v1.2.2 - Illustrator ExtendScript Host (ES3)
 // Developed by kresnadetea
 
 function wlEscapeStr(s) {
@@ -64,6 +64,67 @@ function wlClamp01(n) {
   if (n < 0) return 0;
   if (n > 1) return 1;
   return n;
+}
+
+function wlClamp255(v) {
+  if (typeof v !== "number" || !isFinite(v)) return 0;
+  var n = Math.round(v * 255);
+  if (n < 0) return 0;
+  if (n > 255) return 255;
+  return n;
+}
+
+function wlIsSmoothVertex(inX, inY, outX, outY) {
+  var lenIn = Math.sqrt(inX * inX + inY * inY);
+  var lenOut = Math.sqrt(outX * outX + outY * outY);
+  if (lenIn < 0.01 || lenOut < 0.01) return false;
+  var dot = (inX * outX + inY * outY) / (lenIn * lenOut);
+  return dot < -0.999;
+}
+
+function wlExtractItemMatrix(item) {
+  var res = { rotation: 0, scaleX: 1, scaleY: 1, flipped: false, valid: false };
+  try {
+    var m = item.matrix;
+    if (!m) return res;
+    var a = m.mValueA, b = m.mValueB, c = m.mValueC, d = m.mValueD;
+    if (!isFinite(a) || !isFinite(b) || !isFinite(c) || !isFinite(d)) return res;
+    var sx = Math.sqrt(a * a + b * b);
+    var sy = Math.sqrt(c * c + d * d);
+    if (sx < 1e-6 || sy < 1e-6) return res;
+    var rotDeg = -Math.atan2(b, a) * 180 / Math.PI;
+    if (Math.abs(rotDeg) < 0.01) rotDeg = 0;
+    var det = a * d - b * c;
+    res.rotation = rotDeg;
+    res.scaleX = sx;
+    res.scaleY = sy;
+    res.flipped = (det > 0);
+    res.valid = true;
+  } catch (e) {}
+  return res;
+}
+
+
+function wlExtractLayerColor(item) {
+  try {
+    if (item && item.layer && item.layer.color) {
+      var lc = item.layer.color;
+      if (typeof lc.red === "number" && typeof lc.green === "number" && typeof lc.blue === "number") {
+        return [Math.round(lc.red), Math.round(lc.green), Math.round(lc.blue)];
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function winglordSelectGif(promptText) {
+  try {
+    var picked = File.openDialog(promptText || "Select GIF file", "*.gif");
+    if (!picked) return wlStringify({ ok: true, cancelled: true, path: "" });
+    return wlStringify({ ok: true, cancelled: false, path: picked.fsName });
+  } catch (e) {
+    return wlStringify({ ok: false, error: e.toString() });
+  }
 }
 
 function wlColorToRGB01(col) {
@@ -504,13 +565,13 @@ function wlDuplicateSafe(item, targetLayer) {
   return null;
 }
 
-function wlExportItemsToPng(itemsArr, assetDir, scaleFactor, baseName) {
+function wlExportItemsToPng(itemsArr, assetDir, scaleFactor, baseName, includeHidden, seqSuffix) {
   var folderObj = wlEnsureDir(assetDir);
   var snapshot = [];
   for (var k = 0; k < itemsArr.length; k++) {
-    if (itemsArr[k]) snapshot.push(itemsArr[k]);
+    if (itemsArr[k] && (includeHidden || !itemsArr[k].hidden)) snapshot.push(itemsArr[k]);
   }
-  if (snapshot.length === 0) throw new Error("No items selected.");
+  if (snapshot.length === 0) throw new Error("No visible items selected.");
 
   var minL = 1e9, maxT = -1e9, maxR = -1e9, minB = 1e9;
   for (var i = 0; i < snapshot.length; i++) {
@@ -530,8 +591,9 @@ function wlExportItemsToPng(itemsArr, assetDir, scaleFactor, baseName) {
   var prevUI = app.userInteractionLevel;
   var tmpDoc = null;
 
-  var safeName = String(baseName || "WingLord_Img").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40) || "WingLord_Img";
-  var outFile = new File(folderObj.fsName + "/" + safeName + "_" + (new Date().getTime()) + ".png");
+  var safeName = String(baseName || "WingLord_Img").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 32) || "WingLord_Img";
+  var suffix = seqSuffix ? ("_" + String(seqSuffix)) : "";
+  var outFile = new File(folderObj.fsName + "/" + safeName + suffix + "_" + (new Date().getTime()) + ".png");
 
   try {
     app.userInteractionLevel = UserInteractionLevel.DONTDISPLAYALERTS;
@@ -542,7 +604,10 @@ function wlExportItemsToPng(itemsArr, assetDir, scaleFactor, baseName) {
     for (var j = snapshot.length - 1; j >= 0; j--) {
       var dup = wlDuplicateSafe(snapshot[j], targetLayer);
       if (dup) {
-        try { dup.locked = false; dup.hidden = false; } catch (ue) {}
+        try {
+          dup.locked = false;
+          if (includeHidden) dup.hidden = false;
+        } catch (ue) {}
         duplicatedCount++;
       }
     }
@@ -630,10 +695,14 @@ function winglordExportSelection(optsJson) {
     var mattesOut = {};
     var matteCounter = 0;
 
-    function walkItem(item, clipGroupId) {
+    function walkItem(item, clipGroupId, inheritedOpacity, inheritedBlend) {
       if (!item) return;
       if (!includeHidden && item.hidden) return;
       var tn = item.typename;
+      var itemOp = (typeof item.opacity === "number" && isFinite(item.opacity)) ? item.opacity : 100;
+      var effOpacity = (inheritedOpacity * itemOp) / 100;
+      var ownBlend = wlBlendToStr(item.blendingMode);
+      var effBlend = (ownBlend !== "NORMAL") ? ownBlend : inheritedBlend;
 
       if (tn === "GroupItem") {
         var groupClipId = clipGroupId;
@@ -656,7 +725,7 @@ function winglordExportSelection(optsJson) {
         for (var g = item.pageItems.length - 1; g >= 0; g--) {
           var ch = item.pageItems[g];
           if (item.clipped && wlIsClippingItem(ch)) continue;
-          walkItem(ch, groupClipId);
+          walkItem(ch, groupClipId, effOpacity, effBlend);
         }
         return;
       }
@@ -672,8 +741,9 @@ function winglordExportSelection(optsJson) {
           fill: { enabled: Boolean(fillCol || grad), color: fillCol || [1, 1, 1] },
           stroke: wlExtractStroke(item),
           gradient: grad,
-          opacity: item.opacity,
-          blendMode: wlBlendToStr(item.blendingMode),
+          opacity: effOpacity,
+          blendMode: effBlend,
+          layerColor: wlExtractLayerColor(item),
           clipGroupId: clipGroupId
         });
       } else if (tn === "CompoundPathItem") {
@@ -693,14 +763,17 @@ function winglordExportSelection(optsJson) {
           fill: { enabled: Boolean(cFill || cGrad), color: cFill || [1, 1, 1] },
           stroke: strokeRef ? wlExtractStroke(strokeRef) : { enabled: false },
           gradient: cGrad,
-          opacity: item.opacity,
-          blendMode: wlBlendToStr(item.blendingMode),
+          opacity: effOpacity,
+          blendMode: effBlend,
+          layerColor: wlExtractLayerColor(item),
           clipGroupId: clipGroupId
         });
       } else if (tn === "TextFrame") {
         var rawText = "";
         try { rawText = String(item.contents || ""); } catch (e) {}
         if (!rawText) return;
+        var normText = rawText.replace(/\r\n/g, "\r").replace(/[\u0003\n]/g, "\r");
+        var tMat = wlExtractItemMatrix(item);
         var ca = null;
         var firstCa = null;
         try { ca = item.textRange.characterAttributes; } catch (e) {}
@@ -758,22 +831,32 @@ function winglordExportSelection(optsJson) {
 
         var runsOut = null;
         try {
-          if (item.characters && item.characters.length > 1 && item.characters.length <= 250) {
+          if (item.characters && item.characters.length > 1 && item.characters.length <= 1000) {
             var tmpRuns = [];
             var prevSig = "";
             var curRun = null;
+            var outIdx = 0;
+            var prevWasCR = false;
             for (var rci = 0; rci < item.characters.length; rci++) {
+              var chStr = "";
+              try { chStr = String(item.characters[rci].contents || ""); } catch (chErr) {}
+              if (chStr === "\n" && prevWasCR) {
+                prevWasCR = false;
+                continue;
+              }
+              prevWasCR = (chStr === "\r");
               var cStyle = wlExtractCharStyle(item.characters[rci].characterAttributes, firstCa);
               var sig = wlStyleSig(cStyle);
               if (curRun && sig === prevSig) {
-                curRun.end = rci + 1;
+                curRun.end = outIdx + 1;
               } else {
-                cStyle.start = rci;
-                cStyle.end = rci + 1;
+                cStyle.start = outIdx;
+                cStyle.end = outIdx + 1;
                 tmpRuns.push(cStyle);
                 curRun = cStyle;
                 prevSig = sig;
               }
+              outIdx++;
             }
             if (tmpRuns.length > 1) runsOut = tmpRuns;
           }
@@ -793,11 +876,11 @@ function winglordExportSelection(optsJson) {
 
         var tx = ((gb[0] + gb[2]) / 2) - artLeft;
         var ty = artTop - ((gb[1] + gb[3]) / 2);
-        var safeLabel = (item.name || rawText.replace(/[\r\n\u0003]+/g, " ").slice(0, 24) || "Text");
+        var safeLabel = (item.name || normText.replace(/[\r\n\u0003]+/g, " ").slice(0, 24) || "Text");
         itemsOut.push({
           type: "text",
           name: safeLabel,
-          text: rawText,
+          text: normText,
           isBoxText: isBoxText,
           boxSize: boxSize,
           font: baseStyle.font,
@@ -831,8 +914,10 @@ function winglordExportSelection(optsJson) {
           runs: runsOut,
           justification: just,
           position: [tx, ty],
-          opacity: item.opacity,
-          blendMode: wlBlendToStr(item.blendingMode),
+          rotation: tMat.valid ? tMat.rotation : 0,
+          opacity: effOpacity,
+          blendMode: effBlend,
+          layerColor: wlExtractLayerColor(item),
           clipGroupId: clipGroupId
         });
       } else if (tn === "PlacedItem") {
@@ -841,19 +926,24 @@ function winglordExportSelection(optsJson) {
         var ph = Math.abs(pBounds[1] - pBounds[3]);
         var px = ((pBounds[0] + pBounds[2]) / 2) - artLeft;
         var py = artTop - ((pBounds[1] + pBounds[3]) / 2);
+        var pMat = wlExtractItemMatrix(item);
         if (item.file && item.file.exists) {
           itemsOut.push({
             type: "image",
             name: item.name || item.file.name,
             filePath: item.file.fsName,
             position: [px, py], width: pw, height: ph,
-            opacity: item.opacity,
-            blendMode: wlBlendToStr(item.blendingMode),
+            rotation: pMat.valid ? pMat.rotation : 0,
+            flipped: pMat.valid ? pMat.flipped : false,
+            matrixScale: pMat.valid ? [pMat.scaleX * 100, (pMat.flipped ? -pMat.scaleY : pMat.scaleY) * 100] : null,
+            opacity: effOpacity,
+            blendMode: effBlend,
+            layerColor: wlExtractLayerColor(item),
             clipGroupId: clipGroupId
           });
         }
       } else if (tn === "RasterItem") {
-        var exp = wlExportItemsToPng([item], assetDir, opts.scale || 1, item.name || "Embedded");
+        var exp = wlExportItemsToPng([item], assetDir, opts.scale || 1, item.name || "Embedded", includeHidden, "");
         var rx = ((exp.bounds[0] + exp.bounds[2]) / 2) - artLeft;
         var ry = artTop - ((exp.bounds[1] + exp.bounds[3]) / 2);
         itemsOut.push({
@@ -862,15 +952,16 @@ function winglordExportSelection(optsJson) {
           filePath: exp.filePath,
           position: [rx, ry], width: exp.width, height: exp.height,
           exportScale: opts.scale || 1,
-          opacity: item.opacity,
-          blendMode: wlBlendToStr(item.blendingMode),
+          opacity: effOpacity,
+          blendMode: effBlend,
+          layerColor: wlExtractLayerColor(item),
           clipGroupId: clipGroupId
         });
       }
     }
 
     for (var s = selList.length - 1; s >= 0; s--) {
-      walkItem(selList[s], null);
+      walkItem(selList[s], null, 100, "NORMAL");
     }
 
     if (itemsOut.length === 0) return wlStringify({ ok: false, error: "No valid transferable artwork selected." });
@@ -894,33 +985,69 @@ function winglordExportAsImage(optsJson) {
 
     var opts = wlParse(optsJson);
     var scaleFactor = opts.scale || 1;
+    var includeHidden = Boolean(opts.hidden);
+    var wantSplitPng = Boolean(opts.splitPng && selList.length > 1);
     var assetDir = opts.assetDir || (Folder.myDocuments.fsName + "/WingLord");
     var abRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
     var artLeft = abRect[0], artTop = abRect[1];
+    var docBase = doc.name.replace(/\.[^.]+$/, "");
+    var itemsOut = [];
 
-    var baseName = (selList.length === 1 && selList[0].name) ? selList[0].name : (doc.name.replace(/\.[^.]+$/, "") + "_Img");
-    var exp = wlExportItemsToPng(selList, assetDir, scaleFactor, baseName);
-    var cx = ((exp.bounds[0] + exp.bounds[2]) / 2) - artLeft;
-    var cy = artTop - ((exp.bounds[1] + exp.bounds[3]) / 2);
-
-    var item = {
-      type: "image",
-      name: baseName,
-      filePath: exp.filePath,
-      position: [cx, cy],
-      width: exp.width,
-      height: exp.height,
-      exportScale: scaleFactor,
-      opacity: 100,
-      blendMode: "NORMAL"
-    };
+    if (wantSplitPng) {
+      var seq = 0;
+      for (var s = selList.length - 1; s >= 0; s--) {
+        var cur = selList[s];
+        if (!cur) continue;
+        if (!includeHidden && cur.hidden) continue;
+        seq++;
+        var itemLabel = (cur.name && cur.name.length > 0) ? cur.name : (docBase + "_Img_" + seq);
+        var expSingle = wlExportItemsToPng([cur], assetDir, scaleFactor, itemLabel, includeHidden, seq);
+        var sx = ((expSingle.bounds[0] + expSingle.bounds[2]) / 2) - artLeft;
+        var sy = artTop - ((expSingle.bounds[1] + expSingle.bounds[3]) / 2);
+        itemsOut.push({
+          type: "image",
+          name: itemLabel,
+          filePath: expSingle.filePath,
+          position: [sx, sy],
+          width: expSingle.width,
+          height: expSingle.height,
+          exportScale: scaleFactor,
+          opacity: (typeof cur.opacity === "number") ? cur.opacity : 100,
+          blendMode: wlBlendToStr(cur.blendingMode),
+          layerColor: wlExtractLayerColor(cur)
+        });
+      }
+      if (itemsOut.length === 0) return wlStringify({ ok: false, error: "No visible items selected for Split PNG." });
+    } else {
+      var visibleSel = [];
+      for (var vi = 0; vi < selList.length; vi++) {
+        if (selList[vi] && (includeHidden || !selList[vi].hidden)) visibleSel.push(selList[vi]);
+      }
+      if (visibleSel.length === 0) return wlStringify({ ok: false, error: "No visible items selected." });
+      var baseName = (visibleSel.length === 1 && visibleSel[0].name) ? visibleSel[0].name : (docBase + "_Img");
+      var exp = wlExportItemsToPng(visibleSel, assetDir, scaleFactor, baseName, includeHidden, "");
+      var cx = ((exp.bounds[0] + exp.bounds[2]) / 2) - artLeft;
+      var cy = artTop - ((exp.bounds[1] + exp.bounds[3]) / 2);
+      itemsOut.push({
+        type: "image",
+        name: baseName,
+        filePath: exp.filePath,
+        position: [cx, cy],
+        width: exp.width,
+        height: exp.height,
+        exportScale: scaleFactor,
+        opacity: 100,
+        blendMode: "NORMAL",
+        layerColor: wlExtractLayerColor(selList[0])
+      });
+    }
 
     var outF = new File(opts.outFile);
     outF.encoding = "UTF-8";
     outF.open("w");
-    outF.write(wlStringify({ mode: "image", docName: doc.name, options: opts, items: [item], mattes: {} }));
+    outF.write(wlStringify({ mode: "image", splitPng: wantSplitPng, docName: doc.name, options: opts, items: itemsOut, mattes: {} }));
     outF.close();
-    return wlStringify({ ok: true, filePath: exp.filePath });
+    return wlStringify({ ok: true, count: itemsOut.length, filePath: itemsOut[0].filePath });
   } catch (e) {
     return wlStringify({ ok: false, error: "Push PNG Error: " + e.toString() + " (line " + (e.line || "?") + ")" });
   }
@@ -940,36 +1067,81 @@ function winglordImportFromAE(filePath) {
     var abRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
     var artLeft = abRect[0], artTop = abRect[1];
     var targetLayer = doc.activeLayer;
-    var shapes = data.shapes || [];
+    if (!targetLayer || targetLayer.locked || !targetLayer.visible) {
+      var unlockedLayer = null;
+      for (var li = 0; li < doc.layers.length; li++) {
+        if (!doc.layers[li].locked && doc.layers[li].visible) {
+          unlockedLayer = doc.layers[li];
+          break;
+        }
+      }
+      if (!unlockedLayer) {
+        unlockedLayer = doc.layers.add();
+        unlockedLayer.name = "WingLord Pull";
+      }
+      targetLayer = unlockedLayer;
+      try { doc.activeLayer = targetLayer; } catch (alErr) {}
+    }
 
+    function populateAiPath(pi, verts, inT, outT, closed) {
+      for (var v = 0; v < verts.length; v++) {
+        var pp = pi.pathPoints.add();
+        var ax = artLeft + verts[v][0];
+        var ay = artTop - verts[v][1];
+        var inX = inT[v][0], inY = inT[v][1];
+        var outX = outT[v][0], outY = outT[v][1];
+        pp.anchor = [ax, ay];
+        pp.pointType = wlIsSmoothVertex(inX, inY, outX, outY) ? PointType.SMOOTH : PointType.CORNER;
+        pp.leftDirection = [ax + inX, ay - inY];
+        pp.rightDirection = [ax + outX, ay - outY];
+      }
+      pi.closed = Boolean(closed);
+    }
+
+    function applyAiPaint(pi, fillColor, strokeColor, strokeWidth) {
+      if (fillColor && fillColor.length >= 3) {
+        var fc = new RGBColor();
+        fc.red = wlClamp255(fillColor[0]);
+        fc.green = wlClamp255(fillColor[1]);
+        fc.blue = wlClamp255(fillColor[2]);
+        pi.filled = true;
+        pi.fillColor = fc;
+      } else {
+        pi.filled = false;
+      }
+      if (strokeColor && strokeColor.length >= 3 && strokeWidth > 0) {
+        var sc = new RGBColor();
+        sc.red = wlClamp255(strokeColor[0]);
+        sc.green = wlClamp255(strokeColor[1]);
+        sc.blue = wlClamp255(strokeColor[2]);
+        pi.stroked = true;
+        pi.strokeColor = sc;
+        pi.strokeWidth = strokeWidth;
+      } else {
+        pi.stroked = false;
+      }
+    }
+
+    var shapes = data.shapes || [];
     for (var i = 0; i < shapes.length; i++) {
       var s = shapes[i];
-      var pi = targetLayer.pathItems.add();
-      pi.name = data.layerName || "AE Shape";
-      for (var v = 0; v < s.vertices.length; v++) {
-        var pp = pi.pathPoints.add();
-        var ax = artLeft + s.vertices[v][0];
-        var ay = artTop - s.vertices[v][1];
-        pp.anchor = [ax, ay];
-        pp.leftDirection = [ax + s.inTangents[v][0], ay - s.inTangents[v][1]];
-        pp.rightDirection = [ax + s.outTangents[v][0], ay - s.outTangents[v][1]];
-        pp.pointType = PointType.SMOOTH;
+      var sName = s.name || data.layerName || "AE Shape";
+      if (s.paths && s.paths.length > 1) {
+        var cpi = targetLayer.compoundPathItems.add();
+        cpi.name = sName;
+        for (var pIdx = 0; pIdx < s.paths.length; pIdx++) {
+          var sp = s.paths[pIdx];
+          var subPi = cpi.pathItems.add();
+          populateAiPath(subPi, sp.vertices, sp.inTangents, sp.outTangents, sp.closed);
+          applyAiPaint(subPi, s.fillColor, s.strokeColor, s.strokeWidth);
+        }
+      } else {
+        var pData = (s.paths && s.paths.length === 1) ? s.paths[0] : s;
+        var pi = targetLayer.pathItems.add();
+        pi.name = sName;
+        populateAiPath(pi, pData.vertices, pData.inTangents, pData.outTangents, pData.closed);
+        applyAiPaint(pi, s.fillColor, s.strokeColor, s.strokeWidth);
       }
-      pi.closed = Boolean(s.closed);
-      if (s.fillColor) {
-        var fc = new RGBColor();
-        fc.red = Math.round(s.fillColor[0] * 255);
-        fc.green = Math.round(s.fillColor[1] * 255);
-        fc.blue = Math.round(s.fillColor[2] * 255);
-        pi.filled = true; pi.fillColor = fc;
-      } else { pi.filled = false; }
-      if (s.strokeColor && s.strokeWidth > 0) {
-        var sc = new RGBColor();
-        sc.red = Math.round(s.strokeColor[0] * 255);
-        sc.green = Math.round(s.strokeColor[1] * 255);
-        sc.blue = Math.round(s.strokeColor[2] * 255);
-        pi.stroked = true; pi.strokeColor = sc; pi.strokeWidth = s.strokeWidth;
-      } else { pi.stroked = false; }
     }
     return wlStringify({ ok: true, imported: shapes.length });
   } catch (e) {

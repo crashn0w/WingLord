@@ -1,31 +1,36 @@
 # WingLord
 
-A fast, zero-dependency CEP bridge between **Adobe Illustrator** and **Adobe After Effects** powered by a local HTTP hub (`127.0.0.1:8099`).
+A compact, zero-dependency Adobe CEP bridge between **Adobe Illustrator** and **Adobe After Effects**, packaged as a single unified multi-host extension (`com.kresnadetea.winglord`).
 
 Developed by **kresnadetea**.
 
 ## Core Features
 
 - **Push Vectors to Native Shape Layers:** Transfers paths, compound paths, fills, strokes, caps/joins, and dashed strokes.
-- **Push as Image (1x / 2x):** Rasterizes complex Illustrator artwork into transparent PNGs saved automatically in your Assets Folder and placed at exact Comp coordinates.
-- **High-Fidelity Editable Text:** Preserves font, size, fill/stroke colors, tracking, leading, baseline shift, horizontal/vertical scale, All Caps / Small Caps (`fontCapsOption`), Superscript/Subscript, Auto-Kerning, Character Rotation, paragraph alignment/indentation, Area Text boxes, and mixed-style runs (AE 24.3+).
-- **Alpha Track Matte (Clipping Masks):** Automatically builds disabled `[Matte]` shape layers and links clipped children via `setTrackMatte`.
-- **Gradient Fill & Blending Modes:** Converts linear/radial gradients (including `CompoundPathItem`, `SpotColor` tint, `origin`, `matrix`, and `rampPoint`) to native AE **Gradient Ramp** effects and maps all 15 blending modes.
-- **Pull & Match Comp:** Pull native AE Shape Layers back into Illustrator or resize your active artboard to match the active AE Composition.
+- **Push as Image (1x / 2x / 3x):** Rasterizes complex Illustrator artwork into transparent PNGs saved automatically in your Assets Folder and placed at exact Comp coordinates.
+- **High-Fidelity Editable Text:** Preserves font, size, fill/stroke colors, tracking, leading, baseline shift, horizontal/vertical scale, caps options, Superscript/Subscript, Auto-Kerning, Character Rotation, paragraph alignment, Area Text boxes, and mixed-style runs.
+- **Alpha Track Matte (Clipping Masks):** Builds matte shape layers and links clipped children.
+- **Gradient Fill & Blending Modes:** Converts supported Illustrator gradients into native After Effects gradient effects and maps blending modes.
+- **Pull & Match Comp:** Pulls native AE Shape Layers back into Illustrator, including supported parametric shapes, or resizes your active artboard to match the active AE Composition.
+- **Unified Multi-Host Bundle:** One CEP extension supports both Illustrator and After Effects.
 
 ## Showcase
 
-<p align="center">
-  <a href="./SHOWCASE.md">
-    <img src="./winglord-showcase.png" width="520" alt="Watch the WingLord showcase">
-  </a>
-</p>
+See the [WingLord Showcase](SHOWCASE.md).
 
-## What's New in v1.1.1
+## What's New in v1.2.2
 
-- **Unified Single CEP Bundle:** Merged `com.kresnadetea.winglord.ae` and `com.kresnadetea.winglord.ai` into a single multi-host extension (`com.kresnadetea.winglord`) with one `CSXS/manifest.xml`, one shared `styles.css`, and a single shared `client/assets/` source for `transfer.gif` and `error.gif`.
-- **Automatic Legacy Cleanup:** Running `install-mac.command` or `install-win.bat` automatically removes older separate `.ae` / `.ai` extension folders so there are no duplicate menu entries.
-- **Redesigned Studio UI (v1.1.x):** High-contrast dark workspace with 4 synced accent themes (*Kinetic Lime*, *AE Violet*, *AI Amber*, *Studio White*), **Berthold Akzidenz Grotesk BE Bold Extended** vector wordmark, centered GIF transfer overlays, direct `1x / 2x` PNG scale toggle, categorized Transfer Log, and snappy spring drawers.
+- **Compact Tactile Redesign (Overlord-Inspired):** Removed the passive History Log from After Effects, tightened panel footprints (`248x176` AE, `248x192` AI), introduced tactile squircle controls with a recessed switch tray and 2px micro-LED active indicators, and replaced host text badges with optically aligned Adobe Illustrator and After Effects app icons.
+- **Clean Status Bar:** Removed technical port numbers from the interface; the AE panel simply reads `Live`, `No Comp`, or `Offline` (with a one-click Restart recovery pill when offline).
+- **Direct "Send to Ai" from After Effects:** Send selected AE Shape Layers straight to Illustrator directly from the AE panel without switching windows first.
+- **Upgraded Pull Engine (Multi-Layer + Parametric Shapes):** Pull multiple selected Shape Layers at once and automatically convert AE parametric **Rectangle** (with roundness), **Ellipse**, and **Polystar** shapes plus group/layer transforms into native Illustrator Bezier paths.
+- **Auto-Select & Smart Placement:** Pushed layers automatically land directly above your active selected layer in AE and are selected immediately for keyframing.
+- **Power Shortcuts (`Shift + Click`):**
+  - `Shift + Push`: Automatically wraps all pushed layers (including Track Mattes) into a named **Pre-comp**.
+  - `Shift + PNG`: Exports each selected Illustrator item as an individual transparent **Split PNG** layer.
+- **PNG Scale `1x / 2x / 3x` & Layer Label Color Sync:** Cycle PNG rasterization up to `3x` and automatically match Illustrator layer colors to the closest After Effects timeline label color.
+- **One-Click Custom GIF Picker & Reset:** Replace `transfer.gif` or `error.gif` directly from **Settings** or restore the bundled defaults with **Reset**.
+- **v1.2.1 Reliability Fixes:** Improved gradient-ramp alignment and stroke preservation, AE-to-AI geometry and parenting, composition resolution selection, legacy track-matte compatibility, Send to AI reliability, PNG export, text runs, and UI/language synchronization.
 
 ## Requirements
 
@@ -35,38 +40,38 @@ Developed by **kresnadetea**.
 
 ## Installation
 
-### Windows
-
-1. Close **After Effects** and **Illustrator**.
-2. Extract `WingLord-v1.1.1.zip`.
-3. Run `install-win.bat` (cleans legacy bundles, enables `PlayerDebugMode`, clears stale `cep_cache`, and installs the unified extension).
-4. Reopen **After Effects** and **Illustrator**, then open `Window > Extensions > WingLord`.
-
 ### macOS
 
-1. Close **After Effects** and **Illustrator**.
-2. Extract `WingLord-v1.1.1.zip`.
-3. Double-click `install-mac.command` (or run `chmod +x install-mac.command && ./install-mac.command` in Terminal).
-4. Reopen **After Effects** and **Illustrator**, then open `Window > Extensions > WingLord`.
+1. Fully quit **Adobe After Effects** and **Adobe Illustrator**.
+2. Extract `WingLord-v1.2.2.zip`.
+3. Double-click `install-mac.command`. If macOS blocks it, open Terminal in the extracted folder and run `chmod +x install-mac.command && ./install-mac.command`.
+4. Reopen After Effects and Illustrator, then open **Window > Extensions > WingLord**.
 
-## Customizing the Transfer Overlay GIF (Advanced)
+### Windows
 
-Both Illustrator and After Effects now load animations from **one shared folder**:
-
-1. Open **Settings** in either panel and click **Copy Path** under *Transfer GIF Overlay*.
-2. Replace `transfer.gif` (and optionally `error.gif`) once inside:
-   - `com.kresnadetea.winglord/client/assets/`
-3. Reopen the panels (or restart AE/Illustrator) to load your custom animation in both apps.
+1. Fully quit **Adobe After Effects** and **Adobe Illustrator**.
+2. Extract `WingLord-v1.2.2.zip`.
+3. Run `install-win.bat`.
+4. Reopen After Effects and Illustrator, then open **Window > Extensions > WingLord**.
 
 ## Repository Structure
 
 ```text
-WingLord-v1.1.1/
+WingLord/
+├── .github/
+│   └── ISSUE_TEMPLATE/
+│       ├── bug_report.md
+│       └── feature_request.md
+├── .gitignore
 ├── com.kresnadetea.winglord/
-│   ├── CSXS/
-│   │   └── manifest.xml
+│   ├── CSXS/manifest.xml
 │   ├── client/
 │   │   ├── assets/
+│   │   │   ├── defaults/
+│   │   │   │   ├── transfer.gif
+│   │   │   │   └── error.gif
+│   │   │   ├── ae-icon.png
+│   │   │   ├── ai-icon.png
 │   │   │   ├── transfer.gif
 │   │   │   └── error.gif
 │   │   ├── ae.html
@@ -84,9 +89,11 @@ WingLord-v1.1.1/
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── LICENSE
-└── README.md
+├── README.md
+├── SHOWCASE.md
+└── winglord-showcase.png
 ```
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License. See [LICENSE](LICENSE) for details.

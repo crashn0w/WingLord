@@ -9,78 +9,147 @@
   var HOST = "127.0.0.1";
   var LANG_KEY = "winglord_lang";
   var ACCENT_KEY = "winglord_accent";
+  var LANG_DIRTY_KEY = "winglord_lang_dirty";
+  var ACCENT_DIRTY_KEY = "winglord_accent_dirty";
   var SCALE_KEY = "winglord_img_scale";
   var OPT_KEY = "winglord_ai_opts";
   var GIF_KEY = "winglord_gif_overlay";
 
   var ACCENTS = {
-    lime:   { color: "#B5F247", ink: "#11130D", tint: "rgba(181, 242, 71, 0.14)" },
-    violet: { color: "#B79CFF", ink: "#141021", tint: "rgba(183, 156, 255, 0.15)" },
-    amber:  { color: "#FBBF24", ink: "#1A1305", tint: "rgba(251, 191, 36, 0.15)" },
-    white:  { color: "#F4F4F5", ink: "#141417", tint: "rgba(244, 244, 245, 0.14)" }
+    lime:   { color: "#B5F247", ink: "#0F120A", tint: "rgba(181, 242, 71, 0.14)" },
+    violet: { color: "#B79CFF", ink: "#120E1F", tint: "rgba(183, 156, 255, 0.15)" },
+    amber:  { color: "#FBBF24", ink: "#181204", tint: "rgba(251, 191, 36, 0.15)" },
+    white:  { color: "#F4F4F5", ink: "#121215", tint: "rgba(244, 244, 245, 0.14)" }
   };
 
   var I18N = {
     en: {
       pushBtn: "Push",
-      settingsTitle: "Settings", aboutTitle: "About", languageLabel: "Language", accentLabel: "Accent",
-      imgScaleLabel: "PNG Scale", assetsFolderLabel: "Assets Folder",
-      advGifToggle: "Transfer GIF Overlay", copyPath: "Copy Path", copied: "Copied",
-      advGifNote: "Advanced: replace transfer.gif (or error.gif) once in this shared folder for both AI & AE, then reload panels.",
-      aboutAiMeta: "Illustrator CEP Panel | Port 8099",
-      defaultPrefix: "Default: ", customPrefix: "Custom: ",
-      idleOk: "Ready", idleNoComp: "Select AE Comp", idleOff: "AE offline",
+      settingsTitle: "Settings",
+      languageLabel: "Language",
+      accentLabel: "Accent",
+      imgScaleLabel: "PNG Scale",
+      assetsFolderLabel: "Assets Folder",
+      advGifToggle: "Transfer GIF Overlay",
+      gifTransferBtn: "Transfer GIF",
+      gifErrorBtn: "Error GIF",
+      resetBtn: "Reset",
+      gifBrowseTitle: "Select Custom GIF (.gif)",
+      gifSaved: "Custom GIF updated.",
+      gifReset: "Default GIFs restored.",
+      gifInvalid: "Select a valid .gif file.",
+      copyPath: "Copy Path",
+      copied: "Copied",
+      advGifNote: "Shared single bundle: replacing a GIF updates both AI and AE immediately.",
+      aboutAiMeta: "Illustrator Bridge | kresnadetea (MIT)",
+      defaultPrefix: "Default: ",
+      customPrefix: "Custom: ",
+      idleOk: "Ready",
+      idleNoComp: "Select AE Comp",
+      idleOff: "AE offline",
       hover: {
-        push: "Push to AE", pushImg: function (s) { return "Push PNG (" + s + "x)"; }, scale: "Toggle PNG scale (1x / 2x)",
-        pull: "Pull from AE", match: "Match Comp", ping: "Check link",
-        hub: "Hub :8099", settings: "Settings", about: "About",
-        splitOn: "Split: ON", splitOff: "Split: OFF",
-        centerOn: "Anchor: ON", centerOff: "Anchor: OFF",
-        hiddenOn: "Hidden: ON", hiddenOff: "Hidden: OFF"
+        push: "Push to AE (Shift: Pre-comp)",
+        pushImg: function (s) { return "Push PNG " + s + "x (Shift: Split)"; },
+        scale: "Cycle PNG scale (1x / 2x / 3x)",
+        pull: "Pull Shape Layers from AE",
+        match: "Match Artboard to Comp",
+        hub: "Check Local Hub",
+        settings: "Settings & About",
+        splitOn: "Split Layers: ON", splitOff: "Split Layers: OFF",
+        centerOn: "Center Anchor: ON", centerOff: "Center Anchor: OFF",
+        hiddenOn: "Include Hidden: ON", hiddenOff: "Include Hidden: OFF"
       },
       fb: {
-        pushing: "Pushing...", rasterizing: "Exporting PNG...", pulling: "Pulling...",
-        checking: "Checking...", sent: function (n) { return n === 1 ? "1 layer created" : n + " layers created"; },
-        pngSent: function (s) { return "PNG " + s + "x created"; }, pulled: "Shape pulled",
-        matched: "Comp matched", failOff: "Failed: open AE", failComp: "Select AE Comp",
-        lang: "Language: EN", scale: function (s) { return "PNG scale: " + s + "x"; }
+        pushing: "Pushing...",
+        pushingPrecomp: "Building Pre-comp...",
+        rasterizing: "Exporting PNG...",
+        splittingPng: "Splitting PNGs...",
+        pulling: "Pulling...",
+        checking: "Checking...",
+        sent: function (n, pre) {
+          if (pre) return "Pre-comp created (" + n + ")";
+          return n === 1 ? "1 layer created" : (n + " layers created");
+        },
+        pngSent: function (s, cnt) {
+          return cnt > 1 ? (cnt + " PNGs (" + s + "x) created") : ("PNG " + s + "x created");
+        },
+        pulled: function (n) { return n > 1 ? (n + " shapes pulled") : "Shape pulled"; },
+        receivedAe: function (n) { return n > 1 ? (n + " shapes from AE") : "Received from AE"; },
+        matched: "Comp matched",
+        failOff: "Failed: open AE",
+        failComp: "Select AE Comp",
+        lang: "Language: EN",
+        scale: function (s) { return "PNG scale: " + s + "x"; }
       }
     },
     id: {
       pushBtn: "Push",
-      settingsTitle: "Pengaturan", aboutTitle: "Tentang", languageLabel: "Bahasa", accentLabel: "Aksen",
-      imgScaleLabel: "Skala PNG", assetsFolderLabel: "Folder Aset",
-      advGifToggle: "Overlay GIF Transfer", copyPath: "Salin Path", copied: "Tersalin",
-      advGifNote: "Lanjutan: ganti transfer.gif (atau error.gif) sekali di folder bersama ini untuk AI & AE, lalu muat ulang panel.",
-      aboutAiMeta: "Panel CEP Illustrator | Port 8099",
-      defaultPrefix: "Default: ", customPrefix: "Custom: ",
-      idleOk: "Siap", idleNoComp: "Pilih Comp AE", idleOff: "AE terputus",
+      settingsTitle: "Pengaturan",
+      languageLabel: "Bahasa",
+      accentLabel: "Aksen",
+      imgScaleLabel: "Skala PNG",
+      assetsFolderLabel: "Folder Aset",
+      advGifToggle: "Overlay GIF Transfer",
+      gifTransferBtn: "Transfer GIF",
+      gifErrorBtn: "Error GIF",
+      resetBtn: "Reset",
+      gifBrowseTitle: "Pilih File GIF Kustom (.gif)",
+      gifSaved: "GIF kustom diperbarui.",
+      gifReset: "GIF bawaan dikembalikan.",
+      gifInvalid: "Pilih file .gif yang valid.",
+      copyPath: "Salin Path",
+      copied: "Tersalin",
+      advGifNote: "Single bundle bersama: mengganti GIF langsung berlaku untuk AI dan AE.",
+      aboutAiMeta: "Bridge Illustrator | kresnadetea (MIT)",
+      defaultPrefix: "Default: ",
+      customPrefix: "Custom: ",
+      idleOk: "Siap",
+      idleNoComp: "Pilih Comp AE",
+      idleOff: "AE terputus",
       hover: {
-        push: "Push ke AE", pushImg: function (s) { return "Push PNG (" + s + "x)"; }, scale: "Ubah skala PNG (1x / 2x)",
-        pull: "Pull dari AE", match: "Match Comp", ping: "Cek koneksi",
-        hub: "Hub :8099", settings: "Pengaturan", about: "Tentang",
-        splitOn: "Split: ON", splitOff: "Split: OFF",
-        centerOn: "Anchor: ON", centerOff: "Anchor: OFF",
-        hiddenOn: "Hidden: ON", hiddenOff: "Hidden: OFF"
+        push: "Kirim ke AE (Shift: Pre-comp)",
+        pushImg: function (s) { return "Kirim PNG " + s + "x (Shift: Split)"; },
+        scale: "Ubah skala PNG (1x / 2x / 3x)",
+        pull: "Tarik Shape Layer dari AE",
+        match: "Samakan Artboard ke Comp",
+        hub: "Cek Hub Lokal",
+        settings: "Pengaturan & Tentang",
+        splitOn: "Split Layer: ON", splitOff: "Split Layer: OFF",
+        centerOn: "Center Anchor: ON", centerOff: "Center Anchor: OFF",
+        hiddenOn: "Sertakan Hidden: ON", hiddenOff: "Sertakan Hidden: OFF"
       },
       fb: {
-        pushing: "Mengirim...", rasterizing: "Ekspor PNG...", pulling: "Menarik...",
-        checking: "Memeriksa...", sent: function (n) { return n + " layer dibuat"; },
-        pngSent: function (s) { return "PNG " + s + "x dibuat"; }, pulled: "Shape ditarik",
-        matched: "Comp disamakan", failOff: "Gagal: buka AE", failComp: "Pilih Comp AE",
-        lang: "Bahasa: ID", scale: function (s) { return "Skala PNG: " + s + "x"; }
+        pushing: "Mengirim...",
+        pushingPrecomp: "Membuat Pre-comp...",
+        rasterizing: "Ekspor PNG...",
+        splittingPng: "Memisah PNG...",
+        pulling: "Menarik...",
+        checking: "Memeriksa...",
+        sent: function (n, pre) {
+          if (pre) return "Pre-comp dibuat (" + n + ")";
+          return n + " layer dibuat";
+        },
+        pngSent: function (s, cnt) {
+          return cnt > 1 ? (cnt + " PNG (" + s + "x) dibuat") : ("PNG " + s + "x dibuat");
+        },
+        pulled: function (n) { return n > 1 ? (n + " shape ditarik") : "Shape ditarik"; },
+        receivedAe: function (n) { return n > 1 ? (n + " shape dari AE") : "Diterima dari AE"; },
+        matched: "Comp disamakan",
+        failOff: "Gagal: buka AE",
+        failComp: "Pilih Comp AE",
+        lang: "Bahasa: ID",
+        scale: function (s) { return "Skala PNG: " + s + "x"; }
       }
     }
   };
 
-  function resolveLocalAssetGifPath() {
+  function resolveClientAssetsDir() {
     try {
       var loc = decodeURIComponent(window.location.pathname || "");
       if (process.platform === "win32" && /^\/[A-Za-z]:/.test(loc)) loc = loc.slice(1);
-      var dir = path.dirname(loc);
-      return path.join(dir, "assets", "transfer.gif");
+      return path.join(path.dirname(loc), "assets");
     } catch (e) {
-      return "com.kresnadetea.winglord/client/assets/transfer.gif";
+      return "";
     }
   }
 
@@ -91,11 +160,19 @@
     } catch (e) { return { split: true, center: true, hidden: false }; }
   }
 
+  function normalizeScale(val) {
+    var s = String(val || "1");
+    return (s === "2" || s === "3") ? s : "1";
+  }
+
+  var assetsDir = resolveClientAssetsDir();
+  var localGifPath = assetsDir ? path.join(assetsDir, "transfer.gif") : "com.kresnadetea.winglord/client/assets/transfer.gif";
+
   var state = {
     lang: (localStorage.getItem(LANG_KEY) === "id") ? "id" : "en",
     accent: ACCENTS[localStorage.getItem(ACCENT_KEY)] ? localStorage.getItem(ACCENT_KEY) : "lime",
     gifOverlayEnabled: localStorage.getItem(GIF_KEY) !== "0",
-    imgScale: (localStorage.getItem(SCALE_KEY) === "2") ? "2" : "1",
+    imgScale: normalizeScale(localStorage.getItem(SCALE_KEY)),
     opts: loadOpts(),
     hubOnline: false,
     hasComp: false,
@@ -104,7 +181,7 @@
     assetDir: "",
     customAssetPath: "",
     busy: false,
-    drawer: null,
+    drawerOpen: false,
     hoverBtn: null,
     statusTone: "wait",
     statusText: "",
@@ -113,20 +190,21 @@
   };
 
   var pollTimer = null;
-  var localGifPath = resolveLocalAssetGifPath();
+  var eventTimer = null;
 
-  var btnAbout = document.getElementById("btn-ai-about");
   var btnSettings = document.getElementById("btn-ai-settings");
   var btnConn = document.getElementById("btn-ai-conn");
   var drawerSettings = document.getElementById("ai-drawer-settings");
-  var drawerAbout = document.getElementById("ai-drawer-about");
   var btnCloseSettings = document.getElementById("btn-close-settings");
-  var btnCloseAbout = document.getElementById("btn-close-about");
   var langBtns = document.querySelectorAll(".lang-btn");
   var accentBtns = document.querySelectorAll(".accent-swatch-btn");
   var scaleBtns = document.querySelectorAll(".scale-btn");
   var elAssetReadout = document.getElementById("ai-asset-readout");
   var btnGifToggle = document.getElementById("btn-gif-toggle");
+  var btnGifTransfer = document.getElementById("btn-gif-browse-transfer");
+  var btnGifError = document.getElementById("btn-gif-browse-error");
+  var btnGifReset = document.getElementById("btn-gif-reset");
+  var elGifMsg = document.getElementById("ai-gif-msg");
   var elAdvPath = document.getElementById("ai-adv-path");
   var btnCopyGifPath = document.getElementById("btn-copy-gif-path");
   var btnPush = document.getElementById("btn-ai-push");
@@ -134,7 +212,6 @@
   var btnScale = document.getElementById("btn-ai-scale");
   var btnPull = document.getElementById("btn-ai-pull");
   var btnMatch = document.getElementById("btn-ai-match");
-  var btnPing = document.getElementById("btn-ai-ping");
   var optSplit = document.getElementById("opt-split");
   var optCenter = document.getElementById("opt-center");
   var optHidden = document.getElementById("opt-hidden");
@@ -144,8 +221,8 @@
   var elMicroBar = document.getElementById("ai-micro-bar");
   var elMarker = document.getElementById("ai-strip-marker");
   var elText = document.getElementById("ai-strip-text");
-  var hintBtns = [btnAbout, btnSettings, btnConn, btnPush, btnPushImg, btnScale, btnPull, btnMatch, btnPing, optSplit, optCenter, optHidden];
-  var actionBtns = [btnPush, btnPushImg, btnScale, btnPull, btnMatch, btnPing, btnConn];
+  var hintBtns = [btnSettings, btnConn, btnPush, btnPushImg, btnScale, btnPull, btnMatch, optSplit, optCenter, optHidden];
+  var actionBtns = [btnPush, btnPushImg, btnScale, btnPull, btnMatch, btnConn];
 
   function t() { return I18N[state.lang] || I18N.en; }
   function escapeForJsxString(s) { return JSON.stringify(String(s || "")); }
@@ -172,11 +249,11 @@
     });
   }
 
-  function hubRequest(method, urlPath, bodyObj) {
+  function hubRequest(method, urlPath, bodyObj, timeoutMs) {
     return new Promise(function (resolve) {
       var payload = bodyObj ? JSON.stringify(bodyObj) : null;
       var req = http.request({
-        hostname: HOST, port: PORT, path: urlPath, method: method, timeout: 15000,
+        hostname: HOST, port: PORT, path: urlPath, method: method, timeout: timeoutMs || 15000,
         headers: payload ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) } : {}
       }, function (res) {
         var chunks = [];
@@ -204,7 +281,12 @@
     for (var i = 0; i < accentBtns.length; i++) {
       accentBtns[i].setAttribute("aria-pressed", accentBtns[i].getAttribute("data-accent") === state.accent ? "true" : "false");
     }
-    if (syncToHub) hubRequest("POST", "/accent", { accent: state.accent });
+    if (syncToHub) {
+      localStorage.setItem(ACCENT_DIRTY_KEY, "1");
+      hubRequest("POST", "/accent", { accent: state.accent }).then(function (r) {
+        if (r && r.status === 200) localStorage.removeItem(ACCENT_DIRTY_KEY);
+      });
+    }
   }
 
   function applyGifToggle(on) {
@@ -216,7 +298,7 @@
   }
 
   function applyScale(nextScale, announce) {
-    state.imgScale = String(nextScale) === "2" ? "2" : "1";
+    state.imgScale = normalizeScale(nextScale);
     localStorage.setItem(SCALE_KEY, state.imgScale);
     btnScale.textContent = state.imgScale + "x";
     for (var k = 0; k < scaleBtns.length; k++) {
@@ -255,7 +337,7 @@
       return;
     }
     elMarker.style.display = "inline-block";
-    elMarker.className = "micro-diamond is-" + state.statusTone;
+    elMarker.className = "micro-dot is-" + state.statusTone;
     elText.className = "micro-text tabular is-" + state.statusTone;
     elText.textContent = state.statusText;
     elText.title = state.statusText;
@@ -322,24 +404,19 @@
     elAssetReadout.title = show;
   }
 
-  function setDrawer(next) {
-    state.drawer = next;
-    var openSet = next === "settings";
-    var openAbt = next === "about";
-    drawerSettings.classList.toggle("is-open", openSet);
-    drawerSettings.setAttribute("aria-hidden", openSet ? "false" : "true");
-    btnSettings.setAttribute("aria-expanded", openSet ? "true" : "false");
-    drawerAbout.classList.toggle("is-open", openAbt);
-    drawerAbout.setAttribute("aria-hidden", openAbt ? "false" : "true");
-    btnAbout.setAttribute("aria-expanded", openAbt ? "true" : "false");
-    var toggleTab = function (el, allow) {
-      var items = el.querySelectorAll("button, input");
-      for (var i = 0; i < items.length; i++) {
-        if (allow) items[i].removeAttribute("tabindex"); else items[i].setAttribute("tabindex", "-1");
-      }
-    };
-    toggleTab(drawerSettings, openSet);
-    toggleTab(drawerAbout, openAbt);
+  function setDrawer(open) {
+    state.drawerOpen = Boolean(open);
+    drawerSettings.classList.toggle("is-open", state.drawerOpen);
+    drawerSettings.setAttribute("aria-hidden", state.drawerOpen ? "false" : "true");
+    btnSettings.setAttribute("aria-expanded", state.drawerOpen ? "true" : "false");
+    if (!state.drawerOpen) {
+      elGifMsg.textContent = "";
+    }
+    var items = drawerSettings.querySelectorAll("button, input");
+    for (var i = 0; i < items.length; i++) {
+      if (state.drawerOpen) items[i].removeAttribute("tabindex");
+      else items[i].setAttribute("tabindex", "-1");
+    }
   }
 
   function syncAria() {
@@ -362,20 +439,19 @@
     renderAssetReadout();
     if (syncToHub) {
       setStatus("ok", t().fb.lang, null);
-      hubRequest("POST", "/lang", { lang: state.lang });
+      localStorage.setItem(LANG_DIRTY_KEY, "1");
+      hubRequest("POST", "/lang", { lang: state.lang }).then(function (r) {
+        if (r && r.status === 200) localStorage.removeItem(LANG_DIRTY_KEY);
+      });
     } else if (!state.bannerMode) {
       setIdleStatus();
     }
   }
 
   async function checkHub(manual, forceFresh) {
-    if (manual) {
-      btnPing.classList.remove("is-spinning"); void btnPing.offsetWidth; btnPing.classList.add("is-spinning");
-      setStatus("wait", t().fb.checking, null);
-    }
+    if (manual) setStatus("wait", t().fb.checking, null);
     var healthPath = (manual || forceFresh) ? "/health?fresh=1" : "/health";
-    var res = await hubRequest("GET", healthPath);
-    if (manual) setTimeout(function () { btnPing.classList.remove("is-spinning"); }, 380);
+    var res = await hubRequest("GET", healthPath, null, 3000);
     if (res.status === 200 && res.data && res.data.ok) {
       state.hubOnline = true;
       state.hasComp = Boolean(res.data.hasComp);
@@ -383,8 +459,20 @@
       state.compHeight = res.data.compHeight || 0;
       state.assetDir = res.data.assetDir || "";
       state.customAssetPath = res.data.customAssetPath || "";
-      if (res.data.lang && res.data.lang !== state.lang && !manual) applyLanguage(res.data.lang, false);
-      if (res.data.accent && ACCENTS[res.data.accent] && res.data.accent !== state.accent && !manual) applyAccent(res.data.accent, false);
+      if (localStorage.getItem(LANG_DIRTY_KEY) === "1") {
+        hubRequest("POST", "/lang", { lang: state.lang }).then(function (r) {
+          if (r && r.status === 200) localStorage.removeItem(LANG_DIRTY_KEY);
+        });
+      } else if (res.data.lang && res.data.lang !== state.lang && !manual) {
+        applyLanguage(res.data.lang, false);
+      }
+      if (localStorage.getItem(ACCENT_DIRTY_KEY) === "1") {
+        hubRequest("POST", "/accent", { accent: state.accent }).then(function (r) {
+          if (r && r.status === 200) localStorage.removeItem(ACCENT_DIRTY_KEY);
+        });
+      } else if (res.data.accent && ACCENTS[res.data.accent] && res.data.accent !== state.accent && !manual) {
+        applyAccent(res.data.accent, false);
+      }
       renderAssetReadout();
       if (!state.bannerMode) setIdleStatus();
       return res.data;
@@ -395,21 +483,58 @@
     return null;
   }
 
-  async function handlePush(asImage) {
+  async function pollIncomingEvents() {
+    if (!state.hubOnline || state.busy) return;
+    var res = await hubRequest("GET", "/events", null, 1200);
+    if (res.status !== 200 || !res.data || !res.data.ok || !res.data.event) return;
+    var evt = res.data.event;
+    if (evt.type !== "send_to_ai" || !evt.data) return;
+
+    setBusy(true);
+    try {
+      var inFile = path.join(os.tmpdir(), "winglord_ae_in_" + Date.now() + ".json");
+      fs.writeFileSync(inFile, JSON.stringify(evt.data), "utf8");
+      var impRes = await evalHost("winglordImportFromAE(" + escapeForJsxString(inFile) + ")");
+      try { fs.unlinkSync(inFile); } catch (e) {}
+      if (impRes && impRes.ok) {
+        showOverlay("transfer", t().fb.receivedAe(impRes.imported || 1), 1500);
+        await hubRequest("POST", "/events/ack", { id: evt.id, ok: true, imported: impRes.imported || 1 }, 2000);
+      } else {
+        var errMsg = (impRes && impRes.error) ? impRes.error : "Import failed";
+        showOverlay("error", errMsg, 1800);
+        await hubRequest("POST", "/events/ack", { id: evt.id, ok: false, error: errMsg }, 2000);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePush(asImage, shiftHeld) {
     if (state.busy) return;
     setBusy(true);
     state.hoverBtn = null;
+    var wantPrecomp = Boolean(!asImage && shiftHeld);
+    var wantSplitPng = Boolean(asImage && shiftHeld);
+
     if (!asImage) {
       btnPush.classList.remove("is-transferring"); void btnPush.offsetWidth; btnPush.classList.add("is-transferring");
     }
-    showOverlay("transfer", asImage ? t().fb.rasterizing : t().fb.pushing, 0);
+    var busyTxt = asImage
+      ? (wantSplitPng ? t().fb.splittingPng : t().fb.rasterizing)
+      : (wantPrecomp ? t().fb.pushingPrecomp : t().fb.pushing);
+    showOverlay("transfer", busyTxt, 0);
+
     try {
       var health = await checkHub(false, true);
       if (!health) { showOverlay("error", t().fb.failOff, 1800); return; }
       if (!health.hasComp) { showOverlay("error", t().fb.failComp, 1800); return; }
       var outFile = path.join(os.tmpdir(), "winglord_ai_out_" + Date.now() + ".json");
       var optsObj = {
-        split: state.opts.split, center: state.opts.center, hidden: state.opts.hidden,
+        split: state.opts.split,
+        center: state.opts.center,
+        hidden: state.opts.hidden,
+        precomp: wantPrecomp,
+        splitPng: wantSplitPng,
         scale: Number(state.imgScale) || 1,
         assetDir: health.assetDir || path.join(os.homedir(), "Documents", "WingLord"),
         outFile: outFile
@@ -424,8 +549,11 @@
       try { fs.unlinkSync(outFile); } catch (e) {}
       var pushRes = await hubRequest("POST", "/push", JSON.parse(payloadStr));
       if (pushRes.status === 200 && pushRes.data && pushRes.data.ok) {
-        var okMsg = asImage ? t().fb.pngSent(state.imgScale) : t().fb.sent(pushRes.data.created || 0);
-        showOverlay("transfer", okMsg, 1600);
+        var createdCnt = pushRes.data.created || 0;
+        var okMsg = asImage
+          ? t().fb.pngSent(state.imgScale, createdCnt)
+          : t().fb.sent(createdCnt, Boolean(pushRes.data.precomposed));
+        showOverlay("transfer", okMsg, 1500);
       } else {
         showOverlay("error", (pushRes.data && pushRes.data.error) ? pushRes.data.error : "Push failed", 1900);
       }
@@ -451,7 +579,7 @@
       fs.writeFileSync(inFile, JSON.stringify(res.data), "utf8");
       var impRes = await evalHost("winglordImportFromAE(" + escapeForJsxString(inFile) + ")");
       try { fs.unlinkSync(inFile); } catch (e) {}
-      if (impRes && impRes.ok) showOverlay("transfer", t().fb.pulled, 1500);
+      if (impRes && impRes.ok) showOverlay("transfer", t().fb.pulled(impRes.imported || 1), 1500);
       else showOverlay("error", (impRes && impRes.error) ? impRes.error : "Pull failed", 1800);
     } finally { setBusy(false); }
   }
@@ -469,17 +597,69 @@
     } finally { setBusy(false); }
   }
 
+  async function pickAndReplaceGif(targetFilename) {
+    if (!assetsDir) return;
+    var pickedFile = "";
+    var usedCep = false;
+    if (window.cep && window.cep.fs && typeof window.cep.fs.showOpenDialogEx === "function") {
+      try {
+        var dlg = window.cep.fs.showOpenDialogEx(false, false, t().gifBrowseTitle, os.homedir(), ["gif"]);
+        if (dlg && dlg.err === 0) {
+          usedCep = true;
+          if (dlg.data && dlg.data.length > 0) pickedFile = String(dlg.data[0] || "").trim();
+        }
+      } catch (e) {}
+    }
+    if (!usedCep) {
+      var res = await evalHost("winglordSelectGif(" + escapeForJsxString(t().gifBrowseTitle) + ")");
+      if (res && res.ok && !res.cancelled && res.path) pickedFile = String(res.path).trim();
+    }
+    if (!pickedFile) return;
+    var fd = null;
+    try {
+      var head = Buffer.alloc(6);
+      fd = fs.openSync(pickedFile, "r");
+      fs.readSync(fd, head, 0, 6, 0);
+      fs.closeSync(fd);
+      fd = null;
+      var sig = head.toString("ascii");
+      if (sig !== "GIF89a" && sig !== "GIF87a") {
+        elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = t().gifInvalid;
+        return;
+      }
+      fs.copyFileSync(pickedFile, path.join(assetsDir, targetFilename));
+      elGifMsg.className = "asset-msg is-ok"; elGifMsg.textContent = t().gifSaved;
+    } catch (err) {
+      elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = String(err.message || err);
+    } finally {
+      if (fd !== null) {
+        try { fs.closeSync(fd); } catch (ce) {}
+      }
+    }
+  }
+
+  function resetDefaultGifs() {
+    if (!assetsDir) return;
+    try {
+      var defDir = path.join(assetsDir, "defaults");
+      if (fs.existsSync(path.join(defDir, "transfer.gif"))) {
+        fs.copyFileSync(path.join(defDir, "transfer.gif"), path.join(assetsDir, "transfer.gif"));
+      }
+      if (fs.existsSync(path.join(defDir, "error.gif"))) {
+        fs.copyFileSync(path.join(defDir, "error.gif"), path.join(assetsDir, "error.gif"));
+      }
+      elGifMsg.className = "asset-msg is-ok"; elGifMsg.textContent = t().gifReset;
+    } catch (err) {
+      elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = String(err.message || err);
+    }
+  }
+
   function bindToggle(btn, key) {
     btn.setAttribute("aria-pressed", state.opts[key] ? "true" : "false");
     btn.addEventListener("click", function () {
       state.opts[key] = !state.opts[key];
       localStorage.setItem(OPT_KEY, JSON.stringify(state.opts));
-      var isOn = state.opts[key];
-      btn.setAttribute("aria-pressed", isOn ? "true" : "false");
-      if (isOn) {
-        btn.classList.remove("is-popping"); void btn.offsetWidth; btn.classList.add("is-popping");
-        setTimeout(function () { btn.classList.remove("is-popping"); }, 240);
-      }
+      btn.setAttribute("aria-pressed", state.opts[key] ? "true" : "false");
       syncAria();
       state.hoverBtn = btn;
       renderStrip();
@@ -487,21 +667,24 @@
   }
 
   // Event Bindings
-  btnAbout.addEventListener("click", function () { setDrawer(state.drawer === "about" ? null : "about"); });
-  btnSettings.addEventListener("click", function () { setDrawer(state.drawer === "settings" ? null : "settings"); });
-  btnCloseSettings.addEventListener("click", function () { setDrawer(null); btnSettings.focus(); });
-  btnCloseAbout.addEventListener("click", function () { setDrawer(null); btnAbout.focus(); });
+  btnSettings.addEventListener("click", function () { setDrawer(!state.drawerOpen); });
+  btnCloseSettings.addEventListener("click", function () { setDrawer(false); btnSettings.focus(); });
   btnConn.addEventListener("click", function () { checkHub(true); });
-  btnPing.addEventListener("click", function () { checkHub(true); });
-  btnPush.addEventListener("click", function () { handlePush(false); });
-  btnPushImg.addEventListener("click", function () { handlePush(true); });
-  btnScale.addEventListener("click", function () { applyScale(state.imgScale === "1" ? "2" : "1", true); });
+  btnPush.addEventListener("click", function (e) { handlePush(false, Boolean(e && e.shiftKey)); });
+  btnPushImg.addEventListener("click", function (e) { handlePush(true, Boolean(e && e.shiftKey)); });
+  btnScale.addEventListener("click", function () {
+    var next = state.imgScale === "1" ? "2" : (state.imgScale === "2" ? "3" : "1");
+    applyScale(next, true);
+  });
   btnPull.addEventListener("click", handlePull);
   btnMatch.addEventListener("click", handleMatchComp);
   bindToggle(optSplit, "split");
   bindToggle(optCenter, "center");
   bindToggle(optHidden, "hidden");
   btnGifToggle.addEventListener("click", function () { applyGifToggle(!state.gifOverlayEnabled); });
+  btnGifTransfer.addEventListener("click", function () { pickAndReplaceGif("transfer.gif"); });
+  btnGifError.addEventListener("click", function () { pickAndReplaceGif("error.gif"); });
+  btnGifReset.addEventListener("click", resetDefaultGifs);
   btnCopyGifPath.addEventListener("click", function () {
     copyTextSafe(localGifPath);
     btnCopyGifPath.classList.add("is-copied");
@@ -533,13 +716,11 @@
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     if (elOverlay.classList.contains("is-visible")) { dismissOverlay(); return; }
-    if (state.drawer) {
-      var prev = state.drawer; setDrawer(null);
-      (prev === "about" ? btnAbout : btnSettings).focus();
-    }
+    if (state.drawerOpen) { setDrawer(false); btnSettings.focus(); }
   });
   window.addEventListener("beforeunload", function () {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (eventTimer) { clearInterval(eventTimer); eventTimer = null; }
   });
 
   elAdvPath.textContent = localGifPath;
@@ -550,4 +731,5 @@
   applyLanguage(state.lang, false);
   checkHub(false);
   pollTimer = setInterval(function () { if (!state.busy) checkHub(false); }, 5000);
+  eventTimer = setInterval(pollIncomingEvents, 800);
 })();
