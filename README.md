@@ -4,7 +4,21 @@ A compact, zero-dependency Adobe CEP bridge between **Adobe Illustrator** and **
 
 Developed by **kresnadetea**.
 
-## What's New in v1.2.0
+## Core Features
+
+- **Push Vectors to Native Shape Layers:** Transfers paths, compound paths, fills, strokes, caps/joins, and dashed strokes.
+- **Push as Image (1x / 2x / 3x):** Rasterizes complex Illustrator artwork into transparent PNGs saved automatically in your Assets Folder and placed at exact Comp coordinates.
+- **High-Fidelity Editable Text:** Preserves font, size, fill/stroke colors, tracking, leading, baseline shift, horizontal/vertical scale, caps options, Superscript/Subscript, Auto-Kerning, Character Rotation, paragraph alignment, Area Text boxes, and mixed-style runs.
+- **Alpha Track Matte (Clipping Masks):** Builds matte shape layers and links clipped children.
+- **Gradient Fill & Blending Modes:** Converts supported Illustrator gradients into native After Effects gradient effects and maps blending modes.
+- **Pull & Match Comp:** Pulls native AE Shape Layers back into Illustrator, including supported parametric shapes, or resizes your active artboard to match the active AE Composition.
+- **Unified Multi-Host Bundle:** One CEP extension supports both Illustrator and After Effects.
+
+## Showcase
+
+See the [WingLord Showcase](SHOWCASE.md).
+
+## What's New in v1.2.2
 
 - **Compact Tactile Redesign (Overlord-Inspired):** Removed the passive History Log from After Effects, tightened panel footprints (`248x176` AE, `248x192` AI), introduced tactile squircle controls with a recessed switch tray and 2px micro-LED active indicators, and replaced host text badges with optically aligned Adobe Illustrator and After Effects app icons.
 - **Clean Status Bar:** Removed technical port numbers from the interface; the AE panel simply reads `Live`, `No Comp`, or `Offline` (with a one-click Restart recovery pill when offline).
@@ -15,7 +29,14 @@ Developed by **kresnadetea**.
   - `Shift + Push`: Automatically wraps all pushed layers (including Track Mattes) into a named **Pre-comp**.
   - `Shift + PNG`: Exports each selected Illustrator item as an individual transparent **Split PNG** layer.
 - **PNG Scale `1x / 2x / 3x` & Layer Label Color Sync:** Cycle PNG rasterization up to `3x` and automatically match Illustrator layer colors to the closest After Effects timeline label color.
-- **One-Click Custom GIF Picker & Reset:** Replace `transfer.gif` or `error.gif` directly from **Settings** (shared across both AI and AE inside the single bundle) or restore the built-in animations with **Reset**.
+- **One-Click Custom GIF Picker & Reset:** Replace `transfer.gif` or `error.gif` directly from **Settings** or restore the bundled defaults with **Reset**.
+- **v1.2.1 Reliability Fixes:** Improved gradient-ramp alignment and stroke preservation, AE-to-AI geometry and parenting, composition resolution selection, legacy track-matte compatibility, Send to AI reliability, PNG export, text runs, and UI/language synchronization.
+
+## Requirements
+
+- **Adobe After Effects** CC 2020 (17.0) or newer
+- **Adobe Illustrator** CC 2020 (24.0) or newer
+- Windows or macOS
 
 ## Installation
 
@@ -23,20 +44,25 @@ Developed by **kresnadetea**.
 
 1. Fully quit **Adobe After Effects** and **Adobe Illustrator**.
 2. Extract `WingLord-v1.2.2.zip`.
-3. Double-click `install-mac.command` (cleans legacy separate bundles, enables `PlayerDebugMode`, clears `cep_cache`, and installs `com.kresnadetea.winglord`).
-4. Reopen After Effects and Illustrator, then open `Window > Extensions > WingLord`.
+3. Double-click `install-mac.command`. If macOS blocks it, open Terminal in the extracted folder and run `chmod +x install-mac.command && ./install-mac.command`.
+4. Reopen After Effects and Illustrator, then open **Window > Extensions > WingLord**.
 
 ### Windows
 
 1. Fully quit **Adobe After Effects** and **Adobe Illustrator**.
 2. Extract `WingLord-v1.2.2.zip`.
 3. Run `install-win.bat`.
-4. Reopen After Effects and Illustrator, then open `Window > Extensions > WingLord`.
+4. Reopen After Effects and Illustrator, then open **Window > Extensions > WingLord**.
 
 ## Repository Structure
 
 ```text
-WingLord-v1.2.2/
+WingLord/
+├── .github/
+│   └── ISSUE_TEMPLATE/
+│       ├── bug_report.md
+│       └── feature_request.md
+├── .gitignore
 ├── com.kresnadetea.winglord/
 │   ├── CSXS/manifest.xml
 │   ├── client/
@@ -63,7 +89,9 @@ WingLord-v1.2.2/
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── LICENSE
-└── README.md
+├── README.md
+├── SHOWCASE.md
+└── winglord-showcase.png
 ```
 
 ## License
