@@ -16,7 +16,11 @@ Developed by **kresnadetea**.
 
 ## Showcase
 
-See the [WingLord Showcase](SHOWCASE.md).
+<p align="center">
+  <a href="./SHOWCASE.md">
+    <img src="./winglord-showcase.png" width="520" alt="Watch the WingLord showcase">
+  </a>
+</p>
 
 ## What's New in v1.2.2
 
