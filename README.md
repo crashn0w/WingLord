@@ -22,6 +22,17 @@ Developed by **kresnadetea**.
   </a>
 </p>
 
+## What's New in v1.2.4
+
+- **Vector Gradient Opacity (Solid-to-Transparent):** Push Illustrator linear and radial gradients with transparent stops (`0%` to `100%` opacity) straight into a single editable After Effects Shape Layer without rasterizing to PNG, complete with path-centered effect coordinates that move and scale with the layer.
+- **2D Dock & Strip Mode Polish:** Square and tall docked panels (`>= 150px` tall) now stay cleanly stacked in 2 rows, Wide Bar mode activates strictly on wide-and-short docks (`89px` to `149px` tall), and Strip Mode activates smoothly at `<= 88px` height across both After Effects and Illustrator.
+
+## What's New in v1.2.3
+
+- **Reicon Filled Iconography & Dual-State Toggles:** Upgraded all UI icons to curated Reicon Filled SVGs (MIT) with interactive ON/OFF icon swaps for both **Split Layers** and **Include Hidden**, plus unified **Pull** / **Send to Ai** direction cues.
+- **Full Strip & Micro-Strip Docking (AE + AI):** Both After Effects and Illustrator panels now reflow cleanly down to `50px` height across Full Strip, Compact Strip, Micro Strip (`180x52`), and `160x50` minimum bounds.
+- **Runtime & Transfer Stability:** Added serialized ExtendScript queues, `60s` heavy-transfer timeouts with raw JSON streaming, clean async Hub restarts, `mtime`-cached instant GIF overlays, guaranteed temp-file cleanup, and auto-closing Settings drawers in Strip Mode.
+
 ## What's New in v1.2.2
 
 - **Compact Tactile Redesign (Overlord-Inspired):** Removed the passive History Log from After Effects, tightened panel footprints (`248x176` AE, `248x192` AI), introduced tactile squircle controls with a recessed switch tray and 2px micro-LED active indicators, and replaced host text badges with optically aligned Adobe Illustrator and After Effects app icons.
@@ -47,14 +58,14 @@ Developed by **kresnadetea**.
 ### macOS
 
 1. Fully quit **Adobe After Effects** and **Adobe Illustrator**.
-2. Extract `WingLord-v1.2.2.zip`.
+2. Extract `WingLord-v1.2.4.zip`.
 3. Double-click `install-mac.command`. If macOS blocks it, open Terminal in the extracted folder and run `chmod +x install-mac.command && ./install-mac.command`.
 4. Reopen After Effects and Illustrator, then open **Window > Extensions > WingLord**.
 
 ### Windows
 
 1. Fully quit **Adobe After Effects** and **Adobe Illustrator**.
-2. Extract `WingLord-v1.2.2.zip`.
+2. Extract `WingLord-v1.2.4.zip`.
 3. Run `install-win.bat`.
 4. Reopen After Effects and Illustrator, then open **Window > Extensions > WingLord**.
 

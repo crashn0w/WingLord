@@ -1,4 +1,4 @@
-// WingLord v1.2.2 - After Effects ExtendScript Host (ES3)
+// WingLord v1.2.4 - After Effects ExtendScript Host (ES3)
 // Developed by kresnadetea
 
 function wlEscapeStr(s) {
@@ -277,43 +277,141 @@ function wlPopulateShapeGroup(rootContents, item, offX, offY, useGroupOpacity) {
   }
 }
 
-function wlApplyGradientRamp(layer, grad, comp) {
+function wlComputePathsCenter(paths, fallbackX, fallbackY) {
+  var minX = 1e12, minY = 1e12, maxX = -1e12, maxY = -1e12;
+  var found = false;
+  if (paths && paths.length > 0) {
+    for (var p = 0; p < paths.length; p++) {
+      var verts = paths[p] && paths[p].vertices;
+      if (!verts) continue;
+      for (var v = 0; v < verts.length; v++) {
+        var vx = verts[v][0];
+        var vy = verts[v][1];
+        if (!isFinite(vx) || !isFinite(vy)) continue;
+        if (vx < minX) minX = vx;
+        if (vx > maxX) maxX = vx;
+        if (vy < minY) minY = vy;
+        if (vy > maxY) maxY = vy;
+        found = true;
+      }
+    }
+  }
+  if (!found) return [fallbackX, fallbackY];
+  return [(minX + maxX) / 2, (minY + maxY) / 2];
+}
+
+function wlAddFx(fxParade, matchName, fallbackName) {
+  var fx = null;
+  try {
+    if (typeof fxParade.canAddProperty !== "function" || fxParade.canAddProperty(matchName)) {
+      fx = fxParade.addProperty(matchName);
+    }
+  } catch (e1) {}
+  if (!fx) {
+    try { fx = fxParade.addProperty(matchName); } catch (e2) {}
+  }
+  if (!fx && fallbackName) {
+    try { fx = fxParade.addProperty(fallbackName); } catch (e3) {}
+  }
+  return fx;
+}
+
+function wlClamp01Ae(n) {
+  if (typeof n !== "number" || !isFinite(n)) return 1;
+  if (n < 0) return 0;
+  if (n > 1) return 1;
+  return n;
+}
+
+function wlApplyGradientRamp(layer, grad, comp, offX, offY) {
   if (!grad || !grad.enabled) return false;
   var fxParade = null;
   try { fxParade = layer.property("ADBE Effect Parade"); } catch (e0) {}
   if (!fxParade) { try { fxParade = layer.property("Effects"); } catch (e0b) {} }
   if (!fxParade) return false;
 
-  var fx = null;
-  try {
-    if (typeof fxParade.canAddProperty !== "function" || fxParade.canAddProperty("ADBE Ramp")) {
-      fx = fxParade.addProperty("ADBE Ramp");
-    }
-  } catch (e1) {}
-  if (!fx) {
-    try { fx = fxParade.addProperty("ADBE Ramp"); } catch (e2) {}
-  }
-  if (!fx) {
-    try { fx = fxParade.addProperty("Gradient Ramp"); } catch (e3) {}
-  }
-  if (!fx) return false;
+  var cxOff = (comp && typeof comp.width === "number" && isFinite(comp.width)) ? (comp.width / 2) : 0;
+  var cyOff = (comp && typeof comp.height === "number" && isFinite(comp.height)) ? (comp.height / 2) : 0;
+  var lxOff = (typeof offX === "number" && isFinite(offX)) ? offX : 0;
+  var lyOff = (typeof offY === "number" && isFinite(offY)) ? offY : 0;
 
-  var ox = (comp && typeof comp.width === "number" && isFinite(comp.width)) ? (comp.width / 2) : 0;
-  var oy = (comp && typeof comp.height === "number" && isFinite(comp.height)) ? (comp.height / 2) : 0;
-
+  var sp = null;
+  var ep = null;
   if (grad.startPoint && grad.startPoint.length >= 2 && isFinite(grad.startPoint[0]) && isFinite(grad.startPoint[1])) {
-    try { fx.property("ADBE Ramp-0001").setValue([grad.startPoint[0] + ox, grad.startPoint[1] + oy]); } catch (p1) {}
-  }
-  if (grad.startColor && grad.startColor.length >= 3) {
-    try { fx.property("ADBE Ramp-0002").setValue([grad.startColor[0], grad.startColor[1], grad.startColor[2], 1]); } catch (p2) {}
+    sp = [grad.startPoint[0] - lxOff + cxOff, grad.startPoint[1] - lyOff + cyOff];
   }
   if (grad.endPoint && grad.endPoint.length >= 2 && isFinite(grad.endPoint[0]) && isFinite(grad.endPoint[1])) {
-    try { fx.property("ADBE Ramp-0003").setValue([grad.endPoint[0] + ox, grad.endPoint[1] + oy]); } catch (p3) {}
+    ep = [grad.endPoint[0] - lxOff + cxOff, grad.endPoint[1] - lyOff + cyOff];
   }
-  if (grad.endColor && grad.endColor.length >= 3) {
-    try { fx.property("ADBE Ramp-0004").setValue([grad.endColor[0], grad.endColor[1], grad.endColor[2], 1]); } catch (p4) {}
+
+  var c1 = (grad.startColor && grad.startColor.length >= 3) ? [grad.startColor[0], grad.startColor[1], grad.startColor[2], 1] : [1, 1, 1, 1];
+  var c2 = (grad.endColor && grad.endColor.length >= 3) ? [grad.endColor[0], grad.endColor[1], grad.endColor[2], 1] : [0, 0, 0, 1];
+  var shapeType = (grad.type === "radial") ? 2 : 1;
+
+  var op1 = (typeof grad.startOpacity === "number" && isFinite(grad.startOpacity)) ? wlClamp01Ae(grad.startOpacity) : 1;
+  var op2 = (typeof grad.endOpacity === "number" && isFinite(grad.endOpacity)) ? wlClamp01Ae(grad.endOpacity) : 1;
+  var hasAlpha = Boolean(grad.hasAlpha || op1 < 0.995 || op2 < 0.995);
+
+  if (!hasAlpha) {
+    var fx = wlAddFx(fxParade, "ADBE Ramp", "Gradient Ramp");
+    if (!fx) return false;
+    if (sp) { try { fx.property("ADBE Ramp-0001").setValue(sp); } catch (p1) {} }
+    try { fx.property("ADBE Ramp-0002").setValue(c1); } catch (p2) {}
+    if (ep) { try { fx.property("ADBE Ramp-0003").setValue(ep); } catch (p3) {} }
+    try { fx.property("ADBE Ramp-0004").setValue(c2); } catch (p4) {}
+    try { fx.property("ADBE Ramp-0005").setValue(shapeType); } catch (p5) {}
+    return true;
   }
-  try { fx.property("ADBE Ramp-0005").setValue(grad.type === "radial" ? 2 : 1); } catch (p5) {}
+
+  // Vector Gradient Opacity Chain (1 Shape Layer):
+  // 1) WL Alpha Map (Gradient Ramp grayscale from startOpacity to endOpacity)
+  var alphaFx = wlAddFx(fxParade, "ADBE Ramp", "Gradient Ramp");
+  if (!alphaFx) return false;
+  try { alphaFx.name = "WL Alpha Map"; } catch (n1) {}
+  if (sp) { try { alphaFx.property("ADBE Ramp-0001").setValue(sp); } catch (a1) {} }
+  try { alphaFx.property("ADBE Ramp-0002").setValue([op1, op1, op1, 1]); } catch (a2) {}
+  if (ep) { try { alphaFx.property("ADBE Ramp-0003").setValue(ep); } catch (a3) {} }
+  try { alphaFx.property("ADBE Ramp-0004").setValue([op2, op2, op2, 1]); } catch (a4) {}
+  try { alphaFx.property("ADBE Ramp-0005").setValue(shapeType); } catch (a5) {}
+
+  // 2) WL Alpha Lock (Solid Composite Black: premultiplies shape edge alpha with ramp value)
+  var lockFx = wlAddFx(fxParade, "ADBE Solid Composite", "Solid Composite");
+  if (lockFx) {
+    try { lockFx.name = "WL Alpha Lock"; } catch (n2) {}
+    try { lockFx.property("ADBE Solid Composite-0001").setValue(100); } catch (l1) {}
+    try { lockFx.property("ADBE Solid Composite-0002").setValue([0, 0, 0, 1]); } catch (l2) {}
+    try { lockFx.property("ADBE Solid Composite-0003").setValue(100); } catch (l3) {}
+  }
+
+  // 3) WL Apply Alpha (Shift Channels: Take Alpha From Red = 2)
+  var shiftFx = wlAddFx(fxParade, "ADBE Shift Channels", "Shift Channels");
+  if (shiftFx) {
+    try { shiftFx.name = "WL Apply Alpha"; } catch (n3) {}
+    try { shiftFx.property("ADBE Shift Channels-0001").setValue(2); } catch (s1) {}
+  }
+
+  // 4) WL Color (Fill when solid-to-transparent, or linked Gradient Ramp when color also changes)
+  var sameColor = (Math.abs(c1[0] - c2[0]) < 0.004 && Math.abs(c1[1] - c2[1]) < 0.004 && Math.abs(c1[2] - c2[2]) < 0.004);
+  if (sameColor) {
+    var fillFx = wlAddFx(fxParade, "ADBE Fill", "Fill");
+    if (fillFx) {
+      try { fillFx.name = "WL Color"; } catch (n4) {}
+      try { fillFx.property("ADBE Fill-0002").setValue(c1); } catch (f2) {}
+    }
+  } else {
+    var colFx = wlAddFx(fxParade, "ADBE Ramp", "Gradient Ramp");
+    if (colFx) {
+      try { colFx.name = "WL Color"; } catch (n5) {}
+      if (sp) { try { colFx.property("ADBE Ramp-0001").setValue(sp); } catch (cr1) {} }
+      try { colFx.property("ADBE Ramp-0002").setValue(c1); } catch (cr2) {}
+      if (ep) { try { colFx.property("ADBE Ramp-0003").setValue(ep); } catch (cr3) {} }
+      try { colFx.property("ADBE Ramp-0004").setValue(c2); } catch (cr4) {}
+      try { colFx.property("ADBE Ramp-0005").setValue(shapeType); } catch (cr5) {}
+      try { colFx.property("ADBE Ramp-0001").expression = 'effect("WL Alpha Map")(1)'; } catch (ex1) {}
+      try { colFx.property("ADBE Ramp-0003").expression = 'effect("WL Alpha Map")(3)'; } catch (ex3) {}
+      try { colFx.property("ADBE Ramp-0005").expression = 'effect("WL Alpha Map")(5)'; } catch (ex5) {}
+    }
+  }
   return true;
 }
 
@@ -541,9 +639,12 @@ function winglordBuildFromFile(filePath, customAssetPath) {
       if (item.type === "shape") {
         var hasGrad = Boolean(item.gradient && item.gradient.enabled);
         var hasStroke = Boolean(item.stroke && item.stroke.enabled);
+        var sCenter = centerAnchor ? wlComputePathsCenter(item.paths, comp.width / 2, comp.height / 2) : [comp.width / 2, comp.height / 2];
+        var offX = sCenter[0];
+        var offY = sCenter[1];
         var sl = comp.layers.addShape();
         sl.name = item.name || "Shape";
-        sl.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
+        sl.property("ADBE Transform Group").property("ADBE Position").setValue([offX, offY]);
         var rc = sl.property("ADBE Root Vectors Group");
         if (hasGrad && hasStroke) {
           var fillOnlyItem = {
@@ -553,13 +654,13 @@ function winglordBuildFromFile(filePath, customAssetPath) {
             stroke: { enabled: false },
             opacity: item.opacity
           };
-          wlPopulateShapeGroup(rc, fillOnlyItem, 0, 0, false);
+          wlPopulateShapeGroup(rc, fillOnlyItem, offX, offY, false);
         } else {
-          wlPopulateShapeGroup(rc, item, 0, 0, false);
+          wlPopulateShapeGroup(rc, item, offX, offY, false);
         }
         if (centerAnchor) wlCenterLayerAnchor(sl, comp);
         if (typeof item.opacity === "number") sl.property("ADBE Transform Group").property("ADBE Opacity").setValue(item.opacity);
-        if (hasGrad) wlApplyGradientRamp(sl, item.gradient, comp);
+        if (hasGrad) wlApplyGradientRamp(sl, item.gradient, comp, offX, offY);
         wlApplyBlendMode(sl, item.blendMode);
         if (item.layerColor) wlApplyLayerLabel(sl, item.layerColor);
         if (item.clipGroupId && matteLayerMap[item.clipGroupId]) {
@@ -571,7 +672,7 @@ function winglordBuildFromFile(filePath, customAssetPath) {
         if (hasGrad && hasStroke) {
           var stl = comp.layers.addShape();
           stl.name = (item.name || "Shape") + " [Stroke]";
-          stl.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
+          stl.property("ADBE Transform Group").property("ADBE Position").setValue([offX, offY]);
           var stRc = stl.property("ADBE Root Vectors Group");
           var strokeOnlyItem = {
             name: (item.name || "Shape") + " Stroke",
@@ -580,7 +681,7 @@ function winglordBuildFromFile(filePath, customAssetPath) {
             stroke: item.stroke,
             opacity: item.opacity
           };
-          wlPopulateShapeGroup(stRc, strokeOnlyItem, 0, 0, false);
+          wlPopulateShapeGroup(stRc, strokeOnlyItem, offX, offY, false);
           if (centerAnchor) wlCenterLayerAnchor(stl, comp);
           if (typeof item.opacity === "number") stl.property("ADBE Transform Group").property("ADBE Opacity").setValue(item.opacity);
           wlApplyBlendMode(stl, item.blendMode);

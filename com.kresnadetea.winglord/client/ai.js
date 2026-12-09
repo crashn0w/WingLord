@@ -191,6 +191,10 @@
 
   var pollTimer = null;
   var eventTimer = null;
+  var evalQueue = Promise.resolve();
+  var gifVer = 1;
+  var checkingHub = false;
+  var pollingEvents = false;
 
   var btnSettings = document.getElementById("btn-ai-settings");
   var btnConn = document.getElementById("btn-ai-conn");
@@ -240,18 +244,42 @@
   }
 
   function evalHost(expr) {
-    return new Promise(function (resolve) {
-      if (!window.__adobe_cep__) { resolve({ ok: false, error: "CEP runtime unavailable" }); return; }
-      window.__adobe_cep__.evalScript(expr, function (raw) {
-        if (!raw || raw === "EvalScript error.") { resolve({ ok: false, error: "EvalScript error in ai.jsx" }); return; }
-        try { resolve(JSON.parse(raw)); } catch (e) { resolve({ ok: false, error: "Host error: " + String(raw).slice(0, 80) }); }
+    var run = function () {
+      return new Promise(function (resolve) {
+        if (!window.__adobe_cep__) { resolve({ ok: false, error: "CEP runtime unavailable" }); return; }
+        window.__adobe_cep__.evalScript(expr, function (raw) {
+          if (!raw || raw === "EvalScript error.") { resolve({ ok: false, error: "EvalScript error in ai.jsx" }); return; }
+          try { resolve(JSON.parse(raw)); } catch (e) { resolve({ ok: false, error: "Host error: " + String(raw).slice(0, 80) }); }
+        });
       });
-    });
+    };
+    var p = evalQueue.then(run, run);
+    evalQueue = p.then(function () {}, function () {});
+    return p;
   }
 
-  function hubRequest(method, urlPath, bodyObj, timeoutMs) {
+  function resolveGifUrl(filename) {
+    var ver = String(gifVer);
+    try {
+      if (assetsDir) {
+        var st = fs.statSync(path.join(assetsDir, filename));
+        if (st && st.mtimeMs) ver = String(Math.floor(st.mtimeMs));
+      }
+    } catch (e) {}
+    return "./assets/" + filename + "?v=" + ver;
+  }
+
+  function hubRequest(method, urlPath, bodyData, timeoutMs) {
     return new Promise(function (resolve) {
-      var payload = bodyObj ? JSON.stringify(bodyObj) : null;
+      var settled = false;
+      function done(out) {
+        if (settled) return;
+        settled = true;
+        resolve(out);
+      }
+      var payload = null;
+      if (typeof bodyData === "string") payload = bodyData;
+      else if (bodyData !== null && bodyData !== undefined) payload = JSON.stringify(bodyData);
       var req = http.request({
         hostname: HOST, port: PORT, path: urlPath, method: method, timeout: timeoutMs || 15000,
         headers: payload ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) } : {}
@@ -260,12 +288,12 @@
         res.on("data", function (c) { chunks.push(c); });
         res.on("end", function () {
           var text = Buffer.concat(chunks).toString("utf8");
-          try { resolve({ status: res.statusCode, data: JSON.parse(text) }); }
-          catch (e) { resolve({ status: res.statusCode, data: { ok: false, error: text || "Invalid response" } }); }
+          try { done({ status: res.statusCode, data: JSON.parse(text) }); }
+          catch (e) { done({ status: res.statusCode, data: { ok: false, error: text || "Invalid response" } }); }
         });
       });
-      req.on("timeout", function () { req.destroy(); resolve({ status: 0, data: { ok: false, error: "Hub timeout" } }); });
-      req.on("error", function () { resolve({ status: 0, data: { ok: false, error: "Hub offline" } }); });
+      req.on("timeout", function () { req.destroy(); done({ status: 0, data: { ok: false, error: "Hub timeout" } }); });
+      req.on("error", function () { done({ status: 0, data: { ok: false, error: "Hub offline" } }); });
       if (payload) req.write(payload);
       req.end();
     });
@@ -372,12 +400,16 @@
       setTimeout(function () { elMicroBar.classList.remove("is-shaking"); }, 200);
     }
     if (state.gifOverlayEnabled) {
-      var file = isErr ? "./assets/error.gif" : "./assets/transfer.gif";
-      elOverlayGif.src = file + "?t=" + Date.now();
+      var targetUrl = resolveGifUrl(isErr ? "error.gif" : "transfer.gif");
+      if (elOverlayGif.getAttribute("data-src") !== targetUrl) {
+        elOverlayGif.setAttribute("data-src", targetUrl);
+        elOverlayGif.src = targetUrl;
+      }
       elStripToast.textContent = bannerText;
       elOverlay.classList.toggle("is-error", isErr);
       elOverlay.classList.add("is-visible");
       elOverlay.setAttribute("aria-hidden", "false");
+      elOverlay.setAttribute("tabindex", "0");
     }
     if (autoDismissMs && autoDismissMs > 0) {
       state.overlayTimer = setTimeout(dismissOverlay, autoDismissMs);
@@ -388,6 +420,7 @@
     if (state.overlayTimer) { clearTimeout(state.overlayTimer); state.overlayTimer = null; }
     elOverlay.classList.remove("is-visible", "is-error");
     elOverlay.setAttribute("aria-hidden", "true");
+    elOverlay.setAttribute("tabindex", "-1");
     setIdleStatus();
   }
 
@@ -449,6 +482,9 @@
   }
 
   async function checkHub(manual, forceFresh) {
+    if (!manual && !forceFresh && checkingHub) return null;
+    checkingHub = true;
+    try {
     if (manual) setStatus("wait", t().fb.checking, null);
     var healthPath = (manual || forceFresh) ? "/health?fresh=1" : "/health";
     var res = await hubRequest("GET", healthPath, null, 3000);
@@ -481,31 +517,39 @@
     state.hasComp = false;
     if (!state.bannerMode) setIdleStatus();
     return null;
+    } finally {
+      checkingHub = false;
+    }
   }
 
   async function pollIncomingEvents() {
-    if (!state.hubOnline || state.busy) return;
-    var res = await hubRequest("GET", "/events", null, 1200);
-    if (res.status !== 200 || !res.data || !res.data.ok || !res.data.event) return;
-    var evt = res.data.event;
-    if (evt.type !== "send_to_ai" || !evt.data) return;
-
-    setBusy(true);
+    if (!state.hubOnline || state.busy || pollingEvents) return;
+    pollingEvents = true;
     try {
-      var inFile = path.join(os.tmpdir(), "winglord_ae_in_" + Date.now() + ".json");
-      fs.writeFileSync(inFile, JSON.stringify(evt.data), "utf8");
-      var impRes = await evalHost("winglordImportFromAE(" + escapeForJsxString(inFile) + ")");
-      try { fs.unlinkSync(inFile); } catch (e) {}
-      if (impRes && impRes.ok) {
-        showOverlay("transfer", t().fb.receivedAe(impRes.imported || 1), 1500);
-        await hubRequest("POST", "/events/ack", { id: evt.id, ok: true, imported: impRes.imported || 1 }, 2000);
-      } else {
-        var errMsg = (impRes && impRes.error) ? impRes.error : "Import failed";
-        showOverlay("error", errMsg, 1800);
-        await hubRequest("POST", "/events/ack", { id: evt.id, ok: false, error: errMsg }, 2000);
+      var res = await hubRequest("GET", "/events", null, 1200);
+      if (res.status !== 200 || !res.data || !res.data.ok || !res.data.event) return;
+      var evt = res.data.event;
+      if (evt.type !== "send_to_ai" || !evt.data) return;
+
+      setBusy(true);
+      var inFile = path.join(os.tmpdir(), "winglord_ae_in_" + Date.now() + "_" + Math.floor(Math.random() * 10000) + ".json");
+      try {
+        fs.writeFileSync(inFile, JSON.stringify(evt.data), "utf8");
+        var impRes = await evalHost("winglordImportFromAE(" + escapeForJsxString(inFile) + ")");
+        if (impRes && impRes.ok) {
+          showOverlay("transfer", t().fb.receivedAe(impRes.imported || 1), 1500);
+          await hubRequest("POST", "/events/ack", { id: evt.id, ok: true, imported: impRes.imported || 1 }, 3000);
+        } else {
+          var errMsg = (impRes && impRes.error) ? impRes.error : "Import failed";
+          showOverlay("error", errMsg, 1800);
+          await hubRequest("POST", "/events/ack", { id: evt.id, ok: false, error: errMsg }, 3000);
+        }
+      } finally {
+        try { fs.unlinkSync(inFile); } catch (e) {}
+        setBusy(false);
       }
     } finally {
-      setBusy(false);
+      pollingEvents = false;
     }
   }
 
@@ -528,7 +572,7 @@
       var health = await checkHub(false, true);
       if (!health) { showOverlay("error", t().fb.failOff, 1800); return; }
       if (!health.hasComp) { showOverlay("error", t().fb.failComp, 1800); return; }
-      var outFile = path.join(os.tmpdir(), "winglord_ai_out_" + Date.now() + ".json");
+      var outFile = path.join(os.tmpdir(), "winglord_ai_out_" + Date.now() + "_" + Math.floor(Math.random() * 10000) + ".json");
       var optsObj = {
         split: state.opts.split,
         center: state.opts.center,
@@ -540,14 +584,18 @@
         outFile: outFile
       };
       var fnName = asImage ? "winglordExportAsImage" : "winglordExportSelection";
-      var expRes = await evalHost(fnName + "(" + escapeForJsxString(JSON.stringify(optsObj)) + ")");
-      if (!expRes || !expRes.ok) {
-        showOverlay("error", (expRes && expRes.error) ? expRes.error : "Export failed", 1900);
-        return;
+      var payloadStr = "";
+      try {
+        var expRes = await evalHost(fnName + "(" + escapeForJsxString(JSON.stringify(optsObj)) + ")");
+        if (!expRes || !expRes.ok) {
+          showOverlay("error", (expRes && expRes.error) ? expRes.error : "Export failed", 1900);
+          return;
+        }
+        payloadStr = fs.readFileSync(outFile, "utf8");
+      } finally {
+        try { fs.unlinkSync(outFile); } catch (e) {}
       }
-      var payloadStr = fs.readFileSync(outFile, "utf8");
-      try { fs.unlinkSync(outFile); } catch (e) {}
-      var pushRes = await hubRequest("POST", "/push", JSON.parse(payloadStr));
+      var pushRes = await hubRequest("POST", "/push", payloadStr, 60000);
       if (pushRes.status === 200 && pushRes.data && pushRes.data.ok) {
         var createdCnt = pushRes.data.created || 0;
         var okMsg = asImage
@@ -570,15 +618,19 @@
     setBusy(true);
     showOverlay("transfer", t().fb.pulling, 0);
     try {
-      var res = await hubRequest("GET", "/pull");
+      var res = await hubRequest("GET", "/pull", null, 60000);
       if (res.status !== 200 || !res.data || !res.data.ok) {
         showOverlay("error", (res.data && res.data.error) ? res.data.error : t().fb.failOff, 1800);
         return;
       }
-      var inFile = path.join(os.tmpdir(), "winglord_ae_in_" + Date.now() + ".json");
-      fs.writeFileSync(inFile, JSON.stringify(res.data), "utf8");
-      var impRes = await evalHost("winglordImportFromAE(" + escapeForJsxString(inFile) + ")");
-      try { fs.unlinkSync(inFile); } catch (e) {}
+      var inFile = path.join(os.tmpdir(), "winglord_ae_in_" + Date.now() + "_" + Math.floor(Math.random() * 10000) + ".json");
+      var impRes = null;
+      try {
+        fs.writeFileSync(inFile, JSON.stringify(res.data), "utf8");
+        impRes = await evalHost("winglordImportFromAE(" + escapeForJsxString(inFile) + ")");
+      } finally {
+        try { fs.unlinkSync(inFile); } catch (e) {}
+      }
       if (impRes && impRes.ok) showOverlay("transfer", t().fb.pulled(impRes.imported || 1), 1500);
       else showOverlay("error", (impRes && impRes.error) ? impRes.error : "Pull failed", 1800);
     } finally { setBusy(false); }
@@ -628,6 +680,8 @@
         return;
       }
       fs.copyFileSync(pickedFile, path.join(assetsDir, targetFilename));
+      gifVer++;
+      elOverlayGif.removeAttribute("data-src");
       elGifMsg.className = "asset-msg is-ok"; elGifMsg.textContent = t().gifSaved;
     } catch (err) {
       elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = String(err.message || err);
@@ -648,6 +702,8 @@
       if (fs.existsSync(path.join(defDir, "error.gif"))) {
         fs.copyFileSync(path.join(defDir, "error.gif"), path.join(assetsDir, "error.gif"));
       }
+      gifVer++;
+      elOverlayGif.removeAttribute("data-src");
       elGifMsg.className = "asset-msg is-ok"; elGifMsg.textContent = t().gifReset;
     } catch (err) {
       elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = String(err.message || err);
@@ -717,6 +773,9 @@
     if (e.key !== "Escape") return;
     if (elOverlay.classList.contains("is-visible")) { dismissOverlay(); return; }
     if (state.drawerOpen) { setDrawer(false); btnSettings.focus(); }
+  });
+  window.addEventListener("resize", function () {
+    if (state.drawerOpen && window.innerHeight <= 88) setDrawer(false);
   });
   window.addEventListener("beforeunload", function () {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 echo ==========================================
-echo  Installing WingLord v1.2.2 (Windows)
+echo  Installing WingLord v1.2.4 (Windows)
 echo ==========================================
 set "EXT_DIR=%APPDATA%\Adobe\CEP\extensions"
 if not exist "%EXT_DIR%" mkdir "%EXT_DIR%"
@@ -14,7 +14,7 @@ for %%V in (9 10 11 12 13 14 15 16) do (
 )
 if exist "%LOCALAPPDATA%\Temp\cep_cache" rmdir /S /Q "%LOCALAPPDATA%\Temp\cep_cache" >nul 2>&1
 echo.
-echo WingLord v1.2.2 installed successfully!
+echo WingLord v1.2.4 installed successfully!
 echo Please restart Adobe After Effects and Adobe Illustrator.
 echo Open via: Window ^> Extensions ^> WingLord
 echo.

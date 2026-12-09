@@ -8,7 +8,7 @@
 
   var PORT = 8099;
   var HOST = "127.0.0.1";
-  var VERSION = "1.2.2";
+  var VERSION = "1.2.4";
   var LANG_KEY = "winglord_lang";
   var ACCENT_KEY = "winglord_accent";
   var ASSET_KEY = "winglord_asset_path";
@@ -179,6 +179,10 @@
   };
 
   var server = null;
+  var activeSockets = [];
+  var serverStarting = false;
+  var evalQueue = Promise.resolve();
+  var gifVer = 1;
   var lastFocusRefresh = 0;
   var pendingEvents = [];
   var pendingWaiters = {};
@@ -189,6 +193,7 @@
   var btnCloseSettings = document.getElementById("btn-close-settings");
   var langBtns = document.querySelectorAll(".lang-btn");
   var accentBtns = document.querySelectorAll(".accent-swatch-btn");
+  var elAeStack = document.querySelector(".ae-stack");
   var elTelemetrySlot = document.getElementById("ae-telemetry-slot");
   var btnSendAi = document.getElementById("btn-ae-send-ai");
   var btnRefresh = document.getElementById("btn-ae-refresh");
@@ -219,20 +224,36 @@
   function escapeForJsxString(str) { return JSON.stringify(String(str || "")); }
 
   function evalHost(expr) {
-    return new Promise(function (resolve) {
-      if (!window.__adobe_cep__) {
-        resolve({ ok: false, error: "CEP runtime unavailable" });
-        return;
-      }
-      window.__adobe_cep__.evalScript(expr, function (raw) {
-        if (!raw || raw === "EvalScript error.") {
-          resolve({ ok: false, error: "EvalScript error in ae.jsx" });
+    var run = function () {
+      return new Promise(function (resolve) {
+        if (!window.__adobe_cep__) {
+          resolve({ ok: false, error: "CEP runtime unavailable" });
           return;
         }
-        try { resolve(JSON.parse(raw)); }
-        catch (err) { resolve({ ok: false, error: "Host error: " + String(raw).slice(0, 80) }); }
+        window.__adobe_cep__.evalScript(expr, function (raw) {
+          if (!raw || raw === "EvalScript error.") {
+            resolve({ ok: false, error: "EvalScript error in ae.jsx" });
+            return;
+          }
+          try { resolve(JSON.parse(raw)); }
+          catch (err) { resolve({ ok: false, error: "Host error: " + String(raw).slice(0, 80) }); }
+        });
       });
-    });
+    };
+    var p = evalQueue.then(run, run);
+    evalQueue = p.then(function () {}, function () {});
+    return p;
+  }
+
+  function resolveGifUrl(filename) {
+    var ver = String(gifVer);
+    try {
+      if (assetsDir) {
+        var st = fs.statSync(path.join(assetsDir, filename));
+        if (st && st.mtimeMs) ver = String(Math.floor(st.mtimeMs));
+      }
+    } catch (e) {}
+    return "./assets/" + filename + "?v=" + ver;
   }
 
   function copyTextSafe(text) {
@@ -316,12 +337,16 @@
       setTimeout(function () { elMicroBar.classList.remove("is-shaking"); }, 200);
     }
     if (state.gifOverlayEnabled) {
-      var file = isErr ? "./assets/error.gif" : "./assets/transfer.gif";
-      elOverlayGif.src = file + "?t=" + Date.now();
+      var targetUrl = resolveGifUrl(isErr ? "error.gif" : "transfer.gif");
+      if (elOverlayGif.getAttribute("data-src") !== targetUrl) {
+        elOverlayGif.setAttribute("data-src", targetUrl);
+        elOverlayGif.src = targetUrl;
+      }
       elStripToast.textContent = bannerText;
       elOverlay.classList.toggle("is-error", isErr);
       elOverlay.classList.add("is-visible");
       elOverlay.setAttribute("aria-hidden", "false");
+      elOverlay.setAttribute("tabindex", "0");
     }
     if (autoDismissMs && autoDismissMs > 0) {
       state.overlayTimer = setTimeout(dismissOverlay, autoDismissMs);
@@ -332,6 +357,7 @@
     if (state.overlayTimer) { clearTimeout(state.overlayTimer); state.overlayTimer = null; }
     elOverlay.classList.remove("is-visible", "is-error");
     elOverlay.setAttribute("aria-hidden", "true");
+    elOverlay.setAttribute("tabindex", "-1");
     setIdleStatus();
   }
 
@@ -342,8 +368,11 @@
 
   function renderTelemetryAndAssets() {
     while (elTelemetrySlot.firstChild) elTelemetrySlot.removeChild(elTelemetrySlot.firstChild);
+    var isOffline = !state.serverLive;
+    elTelemetrySlot.classList.toggle("is-offline", isOffline);
+    if (elAeStack) elAeStack.classList.toggle("is-hub-offline", isOffline);
 
-    if (!state.serverLive) {
+    if (isOffline) {
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "btn-restart-pill";
@@ -464,12 +493,42 @@
     });
   }
 
-  function startServer() {
-    if (server) {
-      try { server.close(); } catch (e) {}
-      server = null;
+  function closeServerCleanly(done) {
+    if (!server) { done(); return; }
+    var oldServer = server;
+    server = null;
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      done();
     }
-    server = http.createServer(async function (req, res) {
+    for (var si = 0; si < activeSockets.length; si++) {
+      try { activeSockets[si].destroy(); } catch (se) {}
+    }
+    activeSockets = [];
+    var guard = setTimeout(finish, 350);
+    try {
+      oldServer.close(function () {
+        clearTimeout(guard);
+        finish();
+      });
+    } catch (e) {
+      clearTimeout(guard);
+      finish();
+    }
+  }
+
+  function startServer() {
+    if (serverStarting) return;
+    serverStarting = true;
+    closeServerCleanly(function () {
+      bindServer();
+    });
+  }
+
+  function bindServer() {
+    var srv = http.createServer(async function (req, res) {
       if (req.method === "OPTIONS") { sendJson(res, 200, { ok: true }); return; }
       var urlPath = (req.url || "/").split("?")[0];
       try {
@@ -534,10 +593,14 @@
         }
         if (req.method === "POST" && urlPath === "/push") {
           var bodyStr = await readBody(req);
-          var tmpFile = path.join(os.tmpdir(), "winglord_push_" + Date.now() + ".json");
-          fs.writeFileSync(tmpFile, bodyStr, "utf8");
-          var buildRes = await evalHost("winglordBuildFromFile(" + escapeForJsxString(tmpFile) + "," + escapeForJsxString(state.customAssetPath) + ")");
-          try { fs.unlinkSync(tmpFile); } catch (e) {}
+          var tmpFile = path.join(os.tmpdir(), "winglord_push_" + Date.now() + "_" + Math.floor(Math.random() * 10000) + ".json");
+          var buildRes = null;
+          try {
+            fs.writeFileSync(tmpFile, bodyStr, "utf8");
+            buildRes = await evalHost("winglordBuildFromFile(" + escapeForJsxString(tmpFile) + "," + escapeForJsxString(state.customAssetPath) + ")");
+          } finally {
+            try { fs.unlinkSync(tmpFile); } catch (e) {}
+          }
           if (buildRes && buildRes.ok) {
             var cnt = buildRes.created || 0;
             var isImg = buildRes.mode === "image";
@@ -569,14 +632,26 @@
       }
     });
 
-    server.on("error", function (err) {
+    srv.on("connection", function (sock) {
+      activeSockets.push(sock);
+      sock.on("close", function () {
+        var idx = activeSockets.indexOf(sock);
+        if (idx >= 0) activeSockets.splice(idx, 1);
+      });
+    });
+
+    srv.on("error", function (err) {
+      serverStarting = false;
+      if (server === srv) server = null;
       state.serverLive = false;
       setHubIconState("err");
       renderTelemetryAndAssets();
       setStatus("err", err.code === "EADDRINUSE" ? t().fb.errPort : String(err.message || err), null);
     });
 
-    server.listen(PORT, HOST, function () {
+    server = srv;
+    srv.listen(PORT, HOST, function () {
+      serverStarting = false;
       state.serverLive = true;
       refreshStatus(true);
     });
@@ -696,6 +771,8 @@
         return;
       }
       fs.copyFileSync(pickedFile, path.join(assetsDir, targetFilename));
+      gifVer++;
+      elOverlayGif.removeAttribute("data-src");
       elGifMsg.className = "asset-msg is-ok"; elGifMsg.textContent = t().gifSaved;
     } catch (err) {
       elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = String(err.message || err);
@@ -716,6 +793,8 @@
       if (fs.existsSync(path.join(defDir, "error.gif"))) {
         fs.copyFileSync(path.join(defDir, "error.gif"), path.join(assetsDir, "error.gif"));
       }
+      gifVer++;
+      elOverlayGif.removeAttribute("data-src");
       elGifMsg.className = "asset-msg is-ok"; elGifMsg.textContent = t().gifReset;
     } catch (err) {
       elGifMsg.className = "asset-msg is-err"; elGifMsg.textContent = String(err.message || err);
@@ -800,7 +879,14 @@
       refreshStatus(true);
     }
   });
+  window.addEventListener("resize", function () {
+    if (state.drawerOpen && window.innerHeight <= 88) setDrawer(false);
+  });
   window.addEventListener("beforeunload", function () {
+    for (var si = 0; si < activeSockets.length; si++) {
+      try { activeSockets[si].destroy(); } catch (se) {}
+    }
+    activeSockets = [];
     if (server) { try { server.close(); } catch (e) {} server = null; }
   });
 
