@@ -18,7 +18,7 @@ Developed by **kresnadetea**.
 
 <p align="center">
   <a href="./SHOWCASE.md">
-    <img src="./winglord-showcase.png" width="520" alt="Watch the WingLord showcase">
+    <img src="./winglord-showcase.png" width="100%" alt="Watch the WingLord showcase">
   </a>
 </p>
 
