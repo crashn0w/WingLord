@@ -1,4 +1,4 @@
-/* WingLord v1.2.2 - Shared Compact Tactile CEP Stylesheet (WCAG AA Verified) */
+/* WingLord v1.2.4 - Shared Compact Tactile CEP Stylesheet (WCAG AA + 1.4.11 Verified) */
 :root {
   --panel-bg: #17171B;
   --tray-bg: #101013;
@@ -8,7 +8,7 @@
   --surface-hover-bot: #272830;
   --status-bg: #121216;
 
-  --border-ctrl: #686B7A;
+  --border-ctrl: #727687;
   --border-card: #343540;
   --border-subtle: rgba(255, 255, 255, 0.08);
   --divider: rgba(255, 255, 255, 0.07);
@@ -56,7 +56,19 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-a[href], button, summary, select, input[type="range"], label[for] {
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+a[href], button, summary, select, input[type="range"], label[for], [role="button"] {
   font-family: inherit;
   cursor: pointer;
 }
@@ -240,9 +252,9 @@ button:disabled, input:disabled {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
-.btn-hero-accent .hero-arrow { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
-.btn-hero-accent:hover:not(:disabled) .hero-arrow-right { transform: translateX(2.5px); }
-.btn-hero-accent:hover:not(:disabled) .hero-arrow-left { transform: translateX(-2.5px); }
+.btn-hero-accent .hero-arrow { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); flex-shrink: 0; }
+.btn-hero-accent:hover:not(:disabled) .hero-arrow-send { transform: translate(1.5px, -1.5px); }
+.btn-hero-accent:hover:not(:disabled) .hero-arrow-left { transform: translateX(-2px); }
 
 .push-progress-bar {
   position: absolute;
@@ -354,10 +366,13 @@ button:disabled, input:disabled {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
 }
 
+.tray-btn .pull-icon { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tray-btn:hover:not(:disabled) .pull-icon { transform: translateX(-1.5px); }
+
 .tray-btn.is-toggle { background: transparent; box-shadow: none; color: var(--text-muted); }
 .tray-btn.is-toggle:hover:not(:disabled) {
   background-color: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.14);
   color: var(--text-primary);
 }
 
@@ -367,6 +382,37 @@ button:disabled, input:disabled {
   color: var(--accent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
+
+/* Interactive Two-State Icon Swap (Split Layers & Hidden Layers) */
+.icon-swap {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-swap .icon-state {
+  position: absolute;
+  inset: 0;
+  width: 16px;
+  height: 16px;
+  transition: opacity 150ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.icon-swap .icon-off { opacity: 1; transform: scale(1); }
+.icon-swap .icon-on { opacity: 0; transform: scale(0.76); }
+
+.tray-btn.is-toggle[aria-pressed="true"] .icon-swap .icon-off { opacity: 0; transform: scale(0.76); }
+.tray-btn.is-toggle[aria-pressed="true"] .icon-swap .icon-on { opacity: 1; transform: scale(1); }
+
+/* Vertical layer-expand motion for Split Layers ON/OFF */
+.icon-swap-split .icon-off { opacity: 1; transform: translateY(0) scale(1); }
+.icon-swap-split .icon-on { opacity: 0; transform: translateY(-2px) scale(0.84); }
+
+.tray-btn.is-toggle[aria-pressed="true"] .icon-swap-split .icon-off { opacity: 0; transform: translateY(2px) scale(0.84); }
+.tray-btn.is-toggle[aria-pressed="true"] .icon-swap-split .icon-on { opacity: 1; transform: translateY(0) scale(1); }
 
 .led-bar {
   position: absolute;
@@ -387,7 +433,7 @@ button:disabled, input:disabled {
   transform: translateX(-50%) scaleX(1);
 }
 
-.tray-btn.is-spinning .spin-target { animation: spin-once 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tray-btn.is-spinning .spin-target { animation: spin-once 400ms cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* Compact AE Telemetry Pill & Active Action Row */
 .telemetry-pill {
@@ -508,13 +554,15 @@ button:disabled, input:disabled {
 .micro-text.is-err { color: var(--status-err); }
 .micro-text.is-hint { color: var(--text-primary); font-weight: 600; }
 
-/* Centered Dimmed GIF Overlay Scrim */
+/* Centered Dimmed GIF Overlay Scrim (Native Button for Keyboard + Screen Reader Access) */
 .transfer-overlay {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   bottom: 26px;
+  width: 100%;
+  border: 0;
   z-index: 8;
   background-color: rgba(8, 8, 11, 0.82);
   display: flex;
@@ -524,13 +572,13 @@ button:disabled, input:disabled {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  cursor: pointer;
   transition: opacity 150ms ease, visibility 150ms ease;
 }
 
 .transfer-overlay.is-visible { opacity: 1; visibility: visible; pointer-events: auto; }
 
 .transfer-capsule {
+  display: block;
   height: calc(100% - 10px);
   max-height: 118px;
   max-width: 96px;
@@ -616,6 +664,7 @@ button:disabled, input:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
 }
 
 .drawer-close:hover:not(:disabled) {
@@ -759,8 +808,8 @@ button:disabled, input:disabled {
 .about-ver { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: var(--accent); }
 .about-meta { margin: 0; font-size: 10px; color: var(--text-dim); }
 
-/* Responsive Dock Breakpoints */
-@media (max-width: 209px) {
+/* Responsive Dock Breakpoints (Narrow Vertical, Compact Stacked, Wide Short Bar, Calibrated Horizontal Strips) */
+@media (max-width: 209px) and (min-height: 89px) {
   .cep-content { padding: 8px; gap: 7px; }
   .brand-wordmark { height: 14px; }
   .cep-host-icon { width: 11px; height: 11px; margin-top: 1px; }
@@ -775,25 +824,109 @@ button:disabled, input:disabled {
   .drawer-btn-triple > :nth-child(3) { grid-column: 1 / -1; }
 }
 
-@media (min-width: 340px) and (min-height: 74px) {
-  .ai-stack { flex-direction: row; align-items: center; gap: 8px; }
-  .hero-row { flex: 0 0 184px; grid-template-columns: 1fr 84px; }
-  .recessed-tray { flex: 1 1 auto; height: 44px; }
-  .recessed-tray .tray-btn { height: 34px; }
+/* Compact Stacked (Short medium panels: 210px-339px wide, 89px-155px tall) */
+@media (min-width: 210px) and (max-width: 339px) and (min-height: 89px) and (max-height: 155px) {
+  .cep-content { padding: 6px 8px; gap: 6px; }
+  .ai-stack,
+  .ae-stack { gap: 6px; }
+  .btn-hero-accent,
+  .png-squircle,
+  .ae-util-tray { height: 36px; }
+  .recessed-tray .tray-btn { height: 30px; }
+  .telemetry-pill,
+  .btn-restart-pill { min-height: 26px; padding: 3px 8px; }
 }
 
-@media (max-height: 72px) {
+/* Wide Short Dock ONLY when short enough for single-row bar (Height 89px-149px, Width >= 340px) */
+/* Square or tall panels (>= 150px height) stay in the clean 2-row stacked layout */
+@media (min-width: 340px) and (min-height: 89px) and (max-height: 149px) {
+  .cep-content { padding: 7px 10px; gap: 6px; }
+  .ai-stack,
+  .ae-stack { flex-direction: row; align-items: center; gap: 8px; }
+  .hero-row { flex: 0 0 184px; grid-template-columns: 1fr 84px; }
+  .recessed-tray { flex: 1 1 auto; height: 40px; }
+  .recessed-tray .tray-btn { height: 30px; }
+  #ae-telemetry-slot { flex: 1 1 0; min-width: 0; }
+  .telemetry-pill,
+  .btn-restart-pill { height: 40px; min-height: 40px; }
+  .ae-action-row { flex: 0 0 auto; width: auto; grid-template-columns: auto auto; gap: 7px; }
+  .ae-action-row .btn-hero-accent { height: 40px; white-space: nowrap; padding: 0 13px; }
+  .ae-util-tray { flex: 0 0 auto; height: 40px; }
+  .ae-util-tray .tray-btn { height: 100%; }
+}
+
+/* Strip Mode Base (Height <= 88px, Width >= 350px Full Strip for AE & AI) */
+@media (max-height: 88px) {
   .cep-rail, .micro-bar { display: none; }
   .cep-content { padding: 5px 7px; justify-content: center; overflow: hidden; }
-  .ai-stack { flex-direction: row; align-items: center; gap: 6px; }
-  .hero-row { flex: 0 0 auto; display: flex; gap: 5px; }
-  .btn-hero-accent { height: 36px; padding: 0 11px; font-size: 12px; }
+  .ai-stack,
+  .ae-stack { flex-direction: row; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 0; }
+  .hero-row { flex: 0 0 auto; display: flex; gap: 5px; width: auto; }
+  .btn-hero-accent { height: 36px; padding: 0 11px; font-size: 12px; white-space: nowrap; }
   .png-squircle { height: 36px; grid-template-columns: 50px 28px; }
-  .recessed-tray { flex: 1 1 auto; height: 36px; padding: 3px; }
+  .recessed-tray { flex: 1 1 auto; height: 36px; padding: 3px; min-width: 0; }
   .tray-btn { height: 28px; }
+  #ae-telemetry-slot { flex: 1 1 0; min-width: 0; }
+  .telemetry-pill,
+  .btn-restart-pill { height: 36px; min-height: 36px; padding: 0 8px; }
+  .ae-action-row { flex: 0 0 auto; width: auto; display: flex; align-items: center; gap: 5px; }
+  .ae-util-tray { flex: 0 0 auto; width: auto; height: 36px; padding: 3px; grid-template-columns: 30px 30px; gap: 3px; }
+  .ae-util-tray .tray-btn { height: 28px; }
   .transfer-overlay { bottom: 0; padding: 4px 10px; }
   .transfer-capsule { width: 32px; height: 32px; max-width: 32px; aspect-ratio: 1 / 1; border-radius: 999px; flex-shrink: 0; }
   .strip-toast-text { display: inline-block; }
+}
+
+/* Medium Strip (Width <= 349px): drop secondary AI toggles before buttons can squish, hide AE dim */
+@media (max-height: 88px) and (max-width: 349px) {
+  .comp-dim { display: none; }
+  .ai-stack .tray-sep,
+  .ai-stack .tray-group.cols-3 { display: none; }
+  .ai-stack .hero-row { flex: 1 1 auto; }
+  #btn-ai-push { flex: 1 1 auto; min-width: 0; }
+  .ai-stack .recessed-tray { flex: 0 0 auto; width: auto; }
+  .ai-stack .tray-group.cols-2 { grid-template-columns: 30px 30px; gap: 3px; flex: 0 0 auto; }
+}
+
+/* Compact Strip (Width <= 289px, incl. 248x56): hide AE telemetry unless offline, trim AI PNG word */
+@media (max-height: 88px) and (max-width: 289px) {
+  .cep-content { padding: 5px 6px; }
+  #ae-telemetry-slot:not(.is-offline) { display: none; }
+  .ae-action-row { flex: 1 1 auto; }
+  #btn-ae-send-ai { flex: 1 1 auto; min-width: 0; }
+  .ae-stack.is-hub-offline .ae-action-row { display: none; }
+  .png-squircle { grid-template-columns: 30px 26px; }
+  .btn-png-main { padding: 0; }
+  .btn-png-main span { display: none; }
+}
+
+/* Micro Strip (Width <= 219px, incl. 180x52): balanced 4-action icon cluster for AI, compact labeled Send to Ai for AE */
+@media (max-height: 88px) and (max-width: 219px) {
+  .cep-content { padding: 4px 5px; }
+  .ai-stack { gap: 5px; }
+  .ai-stack .hero-row { display: grid; grid-template-columns: 1.15fr 1fr; gap: 4px; flex: 1 1 auto; min-width: 0; }
+  #btn-ai-push { padding: 0; }
+  #btn-ai-push span[data-i18n="pushBtn"] { display: none; }
+  .png-squircle { grid-template-columns: 1fr; }
+  .btn-png-main { border-right: 0; }
+  .btn-png-scale { display: none; }
+  .ai-stack .tray-group.cols-2 { grid-template-columns: 29px 29px; gap: 3px; }
+  .ai-stack .tray-btn svg { width: 14px; height: 14px; }
+
+  .ae-action-row { gap: 4px; }
+  #btn-ae-send-ai { padding: 0 6px; gap: 4px; font-size: 11px; letter-spacing: -0.02em; }
+  #btn-ae-send-ai svg { width: 14px; height: 14px; }
+  .ae-util-tray { grid-template-columns: 28px 28px; gap: 3px; }
+  .ae-util-tray .tray-btn svg { width: 14px; height: 14px; }
+}
+
+/* Absolute MinSize Guard (Width <= 169px, down to 160x50) */
+@media (max-height: 88px) and (max-width: 169px) {
+  .ai-stack .tray-group.cols-2 { grid-template-columns: 27px 27px; gap: 2px; }
+  .ae-action-row { justify-content: center; gap: 5px; }
+  #btn-ae-send-ai { flex: 0 1 54px; padding: 0; }
+  #btn-ae-send-ai span[data-i18n="sendAi"] { display: none; }
+  .ae-util-tray { grid-template-columns: 27px 27px; gap: 2px; }
 }
 
 /* Keyframes & Reduced Motion */

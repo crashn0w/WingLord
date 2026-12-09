@@ -1,4 +1,4 @@
-// WingLord v1.2.2 - Illustrator ExtendScript Host (ES3)
+// WingLord v1.2.4 - Illustrator ExtendScript Host (ES3)
 // Developed by kresnadetea
 
 function wlEscapeStr(s) {
@@ -439,8 +439,16 @@ function wlExtractGradient(pi, artLeft, artTop, boundsOverride) {
 
   var c1 = null;
   var c2 = null;
+  var op1 = 1;
+  var op2 = 1;
   try { c1 = wlColorToRGB01(firstStop.color); } catch (e) {}
   try { c2 = wlColorToRGB01(lastStop.color); } catch (e) {}
+  try {
+    if (typeof firstStop.opacity === "number" && isFinite(firstStop.opacity)) op1 = wlClamp01(firstStop.opacity / 100);
+  } catch (e) {}
+  try {
+    if (typeof lastStop.opacity === "number" && isFinite(lastStop.opacity)) op2 = wlClamp01(lastStop.opacity / 100);
+  } catch (e) {}
   if (!c1) c1 = [1, 1, 1];
   if (!c2) c2 = [0, 0, 0];
 
@@ -538,7 +546,10 @@ function wlExtractGradient(pi, artLeft, artTop, boundsOverride) {
     startPoint: [sx - artLeft, artTop - sy],
     endPoint: [ex - artLeft, artTop - ey],
     startColor: [c1[0], c1[1], c1[2], 1],
-    endColor: [c2[0], c2[1], c2[2], 1]
+    endColor: [c2[0], c2[1], c2[2], 1],
+    startOpacity: op1,
+    endOpacity: op2,
+    hasAlpha: (op1 < 0.995 || op2 < 0.995)
   };
 }
 

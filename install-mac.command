@@ -3,7 +3,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 EXT_DIR="$HOME/Library/Application Support/Adobe/CEP/extensions"
 echo "=========================================="
-echo " Installing WingLord v1.2.2 (macOS)"
+echo " Installing WingLord v1.2.4 (macOS)"
 echo "=========================================="
 mkdir -p "$EXT_DIR"
 rm -rf "$EXT_DIR/com.kresnadetea.winglord.ae" "$EXT_DIR/com.kresnadetea.winglord.ai" "$EXT_DIR/com.kresnadetea.winglord"
@@ -14,7 +14,7 @@ done
 rm -rf "$HOME/Library/Caches/CSXS/cep_cache" 2>/dev/null || true
 killall cfprefsd 2>/dev/null || true
 echo ""
-echo "WingLord v1.2.2 installed successfully!"
+echo "WingLord v1.2.4 installed successfully!"
 echo "Please restart Adobe After Effects and Adobe Illustrator."
 echo "Open via: Window > Extensions > WingLord"
 read -n 1 -s -r -p "Press any key to close..."

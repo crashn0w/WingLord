@@ -2,9 +2,30 @@
 
 All notable changes to **WingLord** are documented in this file.
 
-## [1.2.2] - 2026-12-06
+## [1.2.4] - 2026-12-09
 ### Added
-- Added bundled baseline copies of `transfer.gif` and `error.gif` under `client/assets/defaults/` for the Settings reset workflow.
+- **Vector Gradient Opacity Support (Solid-to-Transparent & Color+Alpha):** Extracted Illustrator `GradientStop.opacity` (`0%` to `100%`) in `ai.jsx` and built an automatic single-layer After Effects vector alpha chain (`WL Alpha Map` Gradient Ramp + `WL Alpha Lock` black Solid Composite + `WL Apply Alpha` Shift Channels + `WL Color` Fill or expression-linked Gradient Ramp) when any stop has opacity below `100%`.
+
+### Fixed
+- **Path-Centered Shape Effect Geometry:** Centered Shape Layer path vertices around local shape origin (`offX`/`offY`) with matching layer Position so `Gradient Ramp` and `WL Alpha Map` align accurately to full-bleed and corner shapes and follow layer Position, Scale, and Rotation cleanly.
+- **Square & Tall Dock Reflow Fix:** Constrained Wide Short Bar mode to `89px` to `149px` height so square and tall docked panels (`height >= 150px`, e.g. `440x440` sidebars) stay in the clean 2-row stacked layout, added a Compact Stacked range (`89px` to `155px` at `210px` to `339px` width), raised Strip Mode and drawer auto-close threshold to `<= 88px` height.
+
+## [1.2.3] - 2026-12-08
+### Changed
+- **Reicon Filled Iconography Overhaul:** Replaced all 11 inline UI icons across both Illustrator and After Effects panels with curated Reicon Filled SVGs (MIT), optically sized (`14px` to `16px`) for tactile dark-mode legibility and sharing the unified left-circle arrow across **Pull** and **Send to Ai**.
+- **Interactive Dual-Icon Toggles (Split Layers & Include Hidden):** Added a two-state vertical layer-expand toggle for **Split Layers** (`split-off` / `split-on`) alongside the two-state animated eye toggle for **Include Hidden** (`hidden-off` / `hidden-on`), paired with the 2px micro-LED bar for non-color-only state feedback.
+- **Full Responsive Docking & Calibrated Strip Modes (AE + AI):** Lowered `AEFT` panel `MinSize` height to `50px` in `manifest.xml` and added full Wide Dock, Full Strip, Medium Strip, Compact Strip, Micro Strip (`180x52`), and MinSize (`160x50`) reflow for both After Effects and Illustrator panels without squished buttons or clipped icons.
+- **Accessibility & Contrast Polish:** Lifted `--border-ctrl` to `#727687` so every control border exceeds WCAG 1.4.11 3:1 contrast against all button surfaces, converted transfer overlays into native keyboard-dismissible `<button>` controls, added unique document titles plus `.sr-only` `<h1>` landmarks, and ensured full `aria-label` coverage in icon-only strip widths.
+
+### Fixed
+- **Clean Hub Restart Without `EADDRINUSE`:** Waited for async socket teardown and `server.close()` completion before re-binding `127.0.0.1:8099`, and wired `.is-offline` / `.is-hub-offline` classes so the one-click Restart pill stays reachable inside AE Micro Strip.
+- **Instant GIF Overlay Caching:** Replaced per-trigger `?t=Date.now()` cache busting with file `mtimeMs`-based versioning (`?v=`) so large animated GIF overlays render instantaneously from cache without repeated decode overhead while still refreshing immediately across both hosts when customized or reset.
+- **Single-Threaded Host Queue & Polling Guards:** Serialized `evalHost()` ExtendScript calls in both panels and added in-flight guards to `pollIncomingEvents()` and `checkHub()` to prevent overlapping requests or corrupted AE Undo Groups.
+- **Heavy Transfer Stability & Hygiene:** Raised `/push` and `/pull` HTTP timeouts to `60s`, streamed raw exported JSON strings directly without redundant parse/stringify cycles, guaranteed temporary payload cleanup inside `try/finally` blocks, and auto-closed the Settings drawer when resizing into Strip Mode (`<= 72px`).
+
+## [1.2.2] - 2026-12-06
+### Changed
+- **Default Overlay GIFs Updated:** Replaced the built-in `transfer.gif` and `error.gif` (along with their `client/assets/defaults/` backups used by Settings Reset) with new animated GIF89a overlays.
 
 ## [1.2.1] - 2026-12-06
 ### Fixed
@@ -24,7 +45,7 @@ All notable changes to **WingLord** are documented in this file.
 - **Shift+PNG (Split PNG):** Hold `Shift` while clicking **PNG** to export each selected Illustrator item as its own transparent PNG layer.
 - **PNG Scale `3x`:** Expanded PNG rasterization scale cycle to `1x / 2x / 3x`.
 - **Layer Label Color Sync:** Automatically maps Illustrator layer colors to the nearest After Effects timeline label color.
-- **In-Settings Custom GIF Picker & Reset:** Browse and replace `transfer.gif` or `error.gif` directly from Settings, with a Reset control for the bundled defaults.
+- **In-Settings Custom GIF Picker & Reset:** Browse and replace `transfer.gif` or `error.gif` directly from Settings (backed up in `client/assets/defaults/` for instant Reset).
 ### Changed
 - **Compact Tactile UI Redesign:** Removed the History Log from the AE panel, adopted tactile squircle controls with a recessed switch tray and 2px micro-LED active indicators, and trimmed default panel sizes (`248x176` AE, `248x192` AI).
 - **Optically Aligned Host Icons:** Replaced `Ai` / `Ae` header text tags with cropped Illustrator and After Effects app icons aligned to the `WingLord` wordmark ink centroid.
@@ -32,28 +53,15 @@ All notable changes to **WingLord** are documented in this file.
 
 ## [1.1.1] - 2026-12-04
 ### Changed
-- **Unified Single CEP Bundle:** Merged `com.kresnadetea.winglord.ae` and `com.kresnadetea.winglord.ai` into a single multi-host bundle (`com.kresnadetea.winglord`) using host-targeted `<DispatchInfo Host="AEFT|ILST">` entries in `CSXS/manifest.xml`.
-- **Single Source of Truth for Assets & CSS:** Eliminated duplicate copies of `transfer.gif`, `error.gif`, and `styles.css`; replacing a GIF in `com.kresnadetea.winglord/client/assets/` now updates both Illustrator and After Effects at once.
-- **Installer Migration Cleanup:** Updated `install-mac.command`, `install-win.bat`, and uninstallers to automatically remove legacy `.ae` and `.ai` folders cleanly.
+- Merged separate `.ae` and `.ai` extensions into a single multi-host CEP bundle (`com.kresnadetea.winglord`) sharing one stylesheet and one `client/assets/` directory.
 
 ## [1.1.0] - 2026-12-03
 ### Added
-- **Redesigned Panel UI:** High-contrast WCAG AA dark palette with 4 synced accent themes (*Kinetic Lime*, *AE Violet*, *AI Amber*, *Studio White*) across both Illustrator and After Effects panels.
-- **Custom Wordmark:** Embedded vector wordmark in **Berthold Akzidenz Grotesk BE Bold Extended** in panel headers and About drawers.
-- **Centered GIF Transfer Overlay:** Added bundled `transfer.gif` and `error.gif` animations shown over a dimmed panel scrim with a highlighted bottom status banner, plus click/Esc dismissal and `prefers-reduced-motion` support.
-- **Advanced GIF Settings:** Added an ON/OFF toggle for the GIF overlay and a one-click **Copy Path** helper for manual GIF replacement inside `client/assets/`.
-- **Direct 1x / 2x PNG Scale Button:** Split PNG action with instant 1x/2x scale switching directly in the main AI panel.
-- **Categorized Transfer Log:** Added color-coded `VEC`, `PNG`, `PULL`, `SYS`, and `ERR` badges with subtle entry micro-animations in the AE panel.
-- **Snappy Spring Drawers & Horizontal AI Strip:** Upgraded Settings/About drawer transitions and added ultra-compact horizontal strip layout for Illustrator.
-### Changed
-- Renamed After Effects panel menu & dock title from `WingLord (Hub)` to `WingLord`.
-- Preserved 100% of the stable v1.0.10 ExtendScript transfer engine (`ae.jsx` and `ai.jsx`) untouched.
+- Redesigned WCAG AA dark UI with 4 synced accent themes, Berthold Akzidenz Grotesk BE Bold Extended vector wordmark, centered GIF89a transfer overlays, and snappy drawers.
 
 ## [1.0.10] - 2026-11-26
 ### Fixed
-- **AE Active Window Focus Glitch:** Removed `app.activeViewer.setActive()` from `wlGetActiveComp()` and disabled aggressive background `evalScript` polling so After Effects never steals focus to the Composition Viewer while docked.
-- **Gradient Fill Transfer:** Isolated per-property gradient reads in `ai.jsx`, added `CompoundPathItem` fill/stroke ref scanning, `SpotColor.tint` support, `origin`/`matrix`/`rampPoint` calculation, and hardened `ADBE Ramp` application in `ae.jsx`.
-- **Clean CEP Shutdown:** Added `beforeunload` cleanup (`server.close()` and `clearInterval`) to prevent Windows `CEPHtmlEngine.exe` exit errors.
+- Fixed AE active window focus glitch, hardened Gradient Fill transfer (`CompoundPathItem`, `SpotColor.tint`, `origin`/`matrix`/`rampPoint`), and added clean `beforeunload` CEP shutdown.
 
 ## [1.0.9] - 2026-11-25
 ### Fixed
