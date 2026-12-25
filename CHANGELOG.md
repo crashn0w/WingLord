@@ -2,6 +2,13 @@
 
 All notable changes to **WingLord** are documented in this file.
 
+## [1.3.0] - 2026-12-13
+### Added
+- **Update Layer In-Place (`Alt + Push`):** Replace vector Path, Fill, Stroke, and WingLord Gradient effects inside selected After Effects Shape Layer(s) (or update Source Text on selected Text Layers) while preserving Transform keyframes, parenting, track mattes, timeline timing, and user effects. Automatically locks visual geometry to the previous layer center to prevent position jumps.
+- **Create Comp from Artboard (`Shift + Match`):** Create and open a new After Effects Composition directly from the active Illustrator Artboard name and dimensions (works even when AE has `No Comp`), backed by synced **Comp FPS** (`24/25/30/60`) and **Comp Duration** (`5s/10s/15s/30s`) defaults in Settings.
+- **Push Text as Editable Shapes (`Cmd/Ctrl + Push`):** Non-destructively duplicate selected Illustrator TextFrames in a temporary layer, convert to outlines, transfer glyphs as native AE Shape Layers (respecting Split Layers ON/OFF, fills, strokes, and gradients), and clean up automatically while leaving original editable text untouched in Illustrator.
+- **Live Modifier Preview:** Holding `Shift`, `Alt`, or `Cmd/Ctrl` dynamically previews active shortcut modes (`Pre-comp`, `Update`, `Outline`, `Create Comp`) on the Illustrator panel buttons and micro-bar hints with automatic reset on window blur.
+
 ## [1.2.4] - 2026-12-09
 ### Added
 - **Vector Gradient Opacity Support (Solid-to-Transparent & Color+Alpha):** Extracted Illustrator `GradientStop.opacity` (`0%` to `100%`) in `ai.jsx` and built an automatic single-layer After Effects vector alpha chain (`WL Alpha Map` Gradient Ramp + `WL Alpha Lock` black Solid Composite + `WL Apply Alpha` Shift Channels + `WL Color` Fill or expression-linked Gradient Ramp) when any stop has opacity below `100%`.
@@ -62,19 +69,3 @@ All notable changes to **WingLord** are documented in this file.
 ## [1.0.10] - 2026-11-26
 ### Fixed
 - Fixed AE active window focus glitch, hardened Gradient Fill transfer (`CompoundPathItem`, `SpotColor.tint`, `origin`/`matrix`/`rampPoint`), and added clean `beforeunload` CEP shutdown.
-
-## [1.0.9] - 2026-11-25
-### Fixed
-- **All Caps & Small Caps Text Import:** Switched to writable `td.fontCapsOption` for AE 24.0+, plus Superscript/Subscript, Auto-Kerning, Character Rotation, and mixed-style character runs (`characterRange`).
-
-## [1.0.8] - 2026-11-24
-### Changed
-- Updated the Settings header icon to a 6-tooth mechanical gear icon.
-
-## [1.0.7] - 2026-11-24
-### Fixed
-- Fixed `Host error: Error 24` in `ai.jsx`, hardened PNG output path resolution, and fixed Area Text anchor positioning.
-
-## [1.0.0] - 2026-11-23
-### Added
-- Initial release of WingLord for Adobe Illustrator and After Effects.
