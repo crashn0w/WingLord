@@ -1,4 +1,4 @@
-// WingLord v1.2.4 - After Effects ExtendScript Host (ES3)
+// WingLord v1.3.0 - After Effects ExtendScript Host (ES3)
 // Developed by kresnadetea
 
 function wlEscapeStr(s) {
@@ -355,6 +355,7 @@ function wlApplyGradientRamp(layer, grad, comp, offX, offY) {
   if (!hasAlpha) {
     var fx = wlAddFx(fxParade, "ADBE Ramp", "Gradient Ramp");
     if (!fx) return false;
+    try { fx.name = "WL Gradient"; } catch (n0) {}
     if (sp) { try { fx.property("ADBE Ramp-0001").setValue(sp); } catch (p1) {} }
     try { fx.property("ADBE Ramp-0002").setValue(c1); } catch (p2) {}
     if (ep) { try { fx.property("ADBE Ramp-0003").setValue(ep); } catch (p3) {} }
@@ -413,6 +414,130 @@ function wlApplyGradientRamp(layer, grad, comp, offX, offY) {
     }
   }
   return true;
+}
+
+function wlRemoveManagedGradientFx(layer, incomingHasGrad) {
+  var fxParade = null;
+  try { fxParade = layer.property("ADBE Effect Parade"); } catch (e0) {}
+  if (!fxParade) { try { fxParade = layer.property("Effects"); } catch (e0b) {} }
+  if (!fxParade) return;
+  for (var i = fxParade.numProperties; i >= 1; i--) {
+    var fx = fxParade.property(i);
+    if (!fx) continue;
+    var nm = "";
+    var mn = "";
+    try { nm = String(fx.name || ""); } catch (e1) {}
+    try { mn = String(fx.matchName || ""); } catch (e2) {}
+    var isWlFx = (nm === "WL Gradient" || nm === "WL Alpha Map" || nm === "WL Alpha Lock" || nm === "WL Apply Alpha" || nm === "WL Color");
+    var isLegacyRamp = (incomingHasGrad && mn === "ADBE Ramp" && nm === "Gradient Ramp");
+    if (isWlFx || isLegacyRamp) {
+      try { fx.remove(); } catch (re) {}
+    }
+  }
+}
+
+function wlComputeItemsCenter(itemsArr, fallbackX, fallbackY) {
+  var allPaths = [];
+  for (var i = 0; i < itemsArr.length; i++) {
+    var ps = itemsArr[i] && itemsArr[i].paths;
+    if (!ps) continue;
+    for (var j = 0; j < ps.length; j++) allPaths.push(ps[j]);
+  }
+  return wlComputePathsCenter(allPaths, fallbackX, fallbackY);
+}
+
+function wlUpdateShapeLayerInPlace(targetLayer, shapeItems, comp) {
+  var rc = null;
+  try { rc = targetLayer.property("ADBE Root Vectors Group"); } catch (e0) {}
+  if (!rc) return false;
+
+  // Capture existing visual center in layer-local space BEFORE replacing paths
+  var oldCx = 0;
+  var oldCy = 0;
+  try {
+    var oldRect = targetLayer.sourceRectAtTime(comp.time, false);
+    if (oldRect && (oldRect.width > 0.001 || oldRect.height > 0.001)) {
+      oldCx = oldRect.left + oldRect.width / 2;
+      oldCy = oldRect.top + oldRect.height / 2;
+    }
+  } catch (re) {}
+
+  var newCenter = wlComputeItemsCenter(shapeItems, comp.width / 2, comp.height / 2);
+  var shiftX = newCenter[0] - oldCx;
+  var shiftY = newCenter[1] - oldCy;
+
+  for (var ri = rc.numProperties; ri >= 1; ri--) {
+    try { rc.property(ri).remove(); } catch (rmErr) {}
+  }
+
+  var useGrpOp = shapeItems.length > 1;
+  for (var si = shapeItems.length - 1; si >= 0; si--) {
+    wlPopulateShapeGroup(rc, shapeItems[si], shiftX, shiftY, useGrpOp);
+  }
+
+  var gradItem = null;
+  if (shapeItems.length === 1 && shapeItems[0].gradient && shapeItems[0].gradient.enabled) {
+    gradItem = shapeItems[0].gradient;
+  }
+  wlRemoveManagedGradientFx(targetLayer, Boolean(gradItem));
+  if (gradItem) {
+    wlApplyGradientRamp(targetLayer, gradItem, comp, shiftX, shiftY);
+  }
+  return true;
+}
+
+function wlUpdateTextLayerInPlace(targetLayer, textItem) {
+  var textProp = null;
+  try { textProp = targetLayer.property("ADBE Text Properties").property("ADBE Text Document"); } catch (e0) {}
+  if (!textProp) return false;
+  var cleanText = String(textItem.text || "").replace(/\r\n/g, "\r").replace(/[\u0003\n]/g, "\r");
+  var td = textProp.value;
+  var baseStyle = textItem.baseStyle || {};
+  wlApplyCharStyle(td, baseStyle, true, cleanText);
+  if (textProp.numKeys > 0) {
+    textProp.setValueAtTime(targetLayer.containingComp.time, td);
+  } else {
+    textProp.setValue(td);
+  }
+  return true;
+}
+
+function winglordCreateComp(optsJson) {
+  try {
+    var opts = wlParse(optsJson);
+    var w = Math.round(Number(opts.width) || 1920);
+    var h = Math.round(Number(opts.height) || 1080);
+    if (w < 4) w = 4;
+    if (h < 4) h = 4;
+    if (w > 30000) w = 30000;
+    if (h > 30000) h = 30000;
+    var fps = Number(opts.fps) || 30;
+    if (fps < 1 || fps > 99) fps = 30;
+    var dur = Number(opts.duration) || 10;
+    if (dur < 1) dur = 1;
+    if (dur > 10800) dur = 10800;
+    var name = String(opts.name || "WingLord_Comp").replace(/^\s+|\s+$/g, "");
+    if (!name) name = "WingLord_Comp";
+
+    if (!app.project) app.newProject();
+    app.beginUndoGroup("WingLord Create Comp");
+    try {
+      var newComp = app.project.items.addComp(name, w, h, 1.0, dur, fps);
+      try { newComp.openInViewer(); } catch (ovErr) {}
+      return wlStringify({
+        ok: true,
+        compName: newComp.name,
+        compWidth: newComp.width,
+        compHeight: newComp.height,
+        fps: fps,
+        duration: dur
+      });
+    } finally {
+      app.endUndoGroup();
+    }
+  } catch (e) {
+    return wlStringify({ ok: false, error: "Create Comp Error: " + e.toString() });
+  }
 }
 
 function wlCenterLayerAnchor(layer, comp) {
@@ -556,7 +681,86 @@ function winglordBuildFromFile(filePath, customAssetPath) {
   var splitLayers = opts.split !== false;
   var centerAnchor = opts.center !== false;
   var wantPrecomp = Boolean(opts.precomp);
+  var wantUpdateInPlace = Boolean(opts.updateInPlace);
   var createdCount = 0;
+
+  if (wantUpdateInPlace) {
+    var selTargets = [];
+    try {
+      if (comp.selectedLayers && comp.selectedLayers.length > 0) {
+        for (var ui = 0; ui < comp.selectedLayers.length; ui++) {
+          selTargets.push(comp.selectedLayers[ui]);
+        }
+      }
+    } catch (uSelErr) {}
+    if (selTargets.length === 0) {
+      return wlStringify({ ok: false, error: "Select a Shape Layer in AE to update." });
+    }
+    // Sort bottom-to-top (descending layer index) to match Illustrator itemsOut order
+    selTargets.sort(function (a, b) { return b.index - a.index; });
+
+    var shapeItems = [];
+    var textItems = [];
+    for (var fi = 0; fi < items.length; fi++) {
+      if (items[fi].type === "shape") shapeItems.push(items[fi]);
+      else if (items[fi].type === "text") textItems.push(items[fi]);
+    }
+
+    var shapeTargets = [];
+    var textTargets = [];
+    for (var ti = 0; ti < selTargets.length; ti++) {
+      var lyr = selTargets[ti];
+      var isShp = false;
+      var isTxt = false;
+      try { isShp = (lyr instanceof ShapeLayer) || Boolean(lyr.property("ADBE Root Vectors Group")); } catch (eS) {}
+      try { isTxt = (lyr instanceof TextLayer) || Boolean(lyr.property("ADBE Text Properties")); } catch (eT) {}
+      if (isShp) shapeTargets.push(lyr);
+      else if (isTxt) textTargets.push(lyr);
+    }
+
+    if (shapeItems.length > 0 && shapeTargets.length > 0) {
+      if (shapeTargets.length > 1 && shapeTargets.length !== shapeItems.length) {
+        return wlStringify({ ok: false, error: "Select 1 AE Shape Layer, or match selected layer count (" + shapeItems.length + ")." });
+      }
+      app.beginUndoGroup("WingLord Update In-Place");
+      try {
+        var updatedCnt = 0;
+        if (shapeTargets.length === 1) {
+          if (wlUpdateShapeLayerInPlace(shapeTargets[0], shapeItems, comp)) updatedCnt = 1;
+        } else {
+          for (var mi = 0; mi < shapeTargets.length; mi++) {
+            if (wlUpdateShapeLayerInPlace(shapeTargets[mi], [shapeItems[mi]], comp)) updatedCnt++;
+          }
+        }
+        return wlStringify({ ok: true, updated: updatedCnt, created: 0, mode: "update", compName: comp.name });
+      } catch (uErr) {
+        return wlStringify({ ok: false, error: "AE Update Error: " + uErr.toString() });
+      } finally {
+        app.endUndoGroup();
+      }
+    }
+
+    if (textItems.length > 0 && textTargets.length > 0) {
+      if (textTargets.length > 1 && textTargets.length !== textItems.length) {
+        return wlStringify({ ok: false, error: "Select 1 AE Text Layer, or match selected text count (" + textItems.length + ")." });
+      }
+      app.beginUndoGroup("WingLord Update Text In-Place");
+      try {
+        var updTxt = 0;
+        var countLoop = textTargets.length === 1 ? 1 : textTargets.length;
+        for (var tx = 0; tx < countLoop; tx++) {
+          if (wlUpdateTextLayerInPlace(textTargets[tx], textItems[tx])) updTxt++;
+        }
+        return wlStringify({ ok: true, updated: updTxt, created: 0, mode: "update", compName: comp.name });
+      } catch (utErr) {
+        return wlStringify({ ok: false, error: "AE Text Update Error: " + utErr.toString() });
+      } finally {
+        app.endUndoGroup();
+      }
+    }
+
+    return wlStringify({ ok: false, error: "Select matching Shape or Text Layer(s) in AE." });
+  }
   var matteLayerMap = {};
   var matteUsedMap = {};
   var matteList = [];

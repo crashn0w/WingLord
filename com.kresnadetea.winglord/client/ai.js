@@ -14,6 +14,11 @@
   var SCALE_KEY = "winglord_img_scale";
   var OPT_KEY = "winglord_ai_opts";
   var GIF_KEY = "winglord_gif_overlay";
+  var COMP_FPS_KEY = "winglord_comp_fps";
+  var COMP_DUR_KEY = "winglord_comp_dur";
+  var COMP_DIRTY_KEY = "winglord_comp_dirty";
+  var IS_MAC = (typeof process !== "undefined" && process.platform === "darwin");
+  var CMD_LABEL = IS_MAC ? "Cmd" : "Ctrl";
 
   var ACCENTS = {
     lime:   { color: "#B5F247", ink: "#0F120A", tint: "rgba(181, 242, 71, 0.14)" },
@@ -25,10 +30,15 @@
   var I18N = {
     en: {
       pushBtn: "Push",
+      pushPrecompBtn: "Pre-comp",
+      pushUpdateBtn: "Update",
+      pushOutlineBtn: "Outline",
       settingsTitle: "Settings",
       languageLabel: "Language",
       accentLabel: "Accent",
       imgScaleLabel: "PNG Scale",
+      compFpsLabel: "Comp FPS",
+      compDurLabel: "Comp Duration",
       assetsFolderLabel: "Assets Folder",
       advGifToggle: "Transfer GIF Overlay",
       gifTransferBtn: "Transfer GIF",
@@ -48,11 +58,16 @@
       idleNoComp: "Select AE Comp",
       idleOff: "AE offline",
       hover: {
-        push: "Push to AE (Shift: Pre-comp)",
+        push: "Push (Shift: Pre-comp | Alt: Update | " + CMD_LABEL + ": Outline)",
+        pushShift: "Shift + Push: Build as Pre-comp",
+        pushAlt: "Alt + Push: Update selected AE layer in-place",
+        pushCmd: CMD_LABEL + " + Push: Outline Text to editable AE Shapes",
         pushImg: function (s) { return "Push PNG " + s + "x (Shift: Split)"; },
+        pushImgShift: function (s) { return "Shift + PNG " + s + "x: Split layers"; },
         scale: "Cycle PNG scale (1x / 2x / 3x)",
         pull: "Pull Shape Layers from AE",
-        match: "Match Artboard to Comp",
+        match: "Match Artboard (Shift: Create AE Comp)",
+        matchShift: "Shift + Match: Create AE Comp from Artboard",
         hub: "Check Local Hub",
         settings: "Settings & About",
         splitOn: "Split Layers: ON", splitOff: "Split Layers: OFF",
@@ -62,6 +77,9 @@
       fb: {
         pushing: "Pushing...",
         pushingPrecomp: "Building Pre-comp...",
+        updating: "Updating layer...",
+        outlining: "Outlining text...",
+        creatingComp: "Creating Comp...",
         rasterizing: "Exporting PNG...",
         splittingPng: "Splitting PNGs...",
         pulling: "Pulling...",
@@ -70,6 +88,8 @@
           if (pre) return "Pre-comp created (" + n + ")";
           return n === 1 ? "1 layer created" : (n + " layers created");
         },
+        updated: function (n) { return n === 1 ? "1 layer updated" : (n + " layers updated"); },
+        compCreated: function (w, h) { return "Comp created (" + w + "x" + h + ")"; },
         pngSent: function (s, cnt) {
           return cnt > 1 ? (cnt + " PNGs (" + s + "x) created") : ("PNG " + s + "x created");
         },
@@ -84,10 +104,15 @@
     },
     id: {
       pushBtn: "Push",
+      pushPrecompBtn: "Pre-comp",
+      pushUpdateBtn: "Update",
+      pushOutlineBtn: "Outline",
       settingsTitle: "Pengaturan",
       languageLabel: "Bahasa",
       accentLabel: "Aksen",
       imgScaleLabel: "Skala PNG",
+      compFpsLabel: "FPS Comp",
+      compDurLabel: "Durasi Comp",
       assetsFolderLabel: "Folder Aset",
       advGifToggle: "Overlay GIF Transfer",
       gifTransferBtn: "Transfer GIF",
@@ -107,11 +132,16 @@
       idleNoComp: "Pilih Comp AE",
       idleOff: "AE terputus",
       hover: {
-        push: "Kirim ke AE (Shift: Pre-comp)",
+        push: "Push (Shift: Pre-comp | Alt: Update | " + CMD_LABEL + ": Outline)",
+        pushShift: "Shift + Push: Bungkus jadi Pre-comp",
+        pushAlt: "Alt + Push: Timpa Shape Layer terpilih di AE",
+        pushCmd: CMD_LABEL + " + Push: Outline Teks jadi AE Shape",
         pushImg: function (s) { return "Kirim PNG " + s + "x (Shift: Split)"; },
+        pushImgShift: function (s) { return "Shift + PNG " + s + "x: Pisah per layer"; },
         scale: "Ubah skala PNG (1x / 2x / 3x)",
         pull: "Tarik Shape Layer dari AE",
-        match: "Samakan Artboard ke Comp",
+        match: "Samakan Artboard (Shift: Buat Comp AE)",
+        matchShift: "Shift + Match: Buat Comp AE dari Artboard",
         hub: "Cek Hub Lokal",
         settings: "Pengaturan & Tentang",
         splitOn: "Split Layer: ON", splitOff: "Split Layer: OFF",
@@ -121,6 +151,9 @@
       fb: {
         pushing: "Mengirim...",
         pushingPrecomp: "Membuat Pre-comp...",
+        updating: "Memperbarui layer...",
+        outlining: "Outline teks...",
+        creatingComp: "Membuat Comp...",
         rasterizing: "Ekspor PNG...",
         splittingPng: "Memisah PNG...",
         pulling: "Menarik...",
@@ -129,6 +162,8 @@
           if (pre) return "Pre-comp dibuat (" + n + ")";
           return n + " layer dibuat";
         },
+        updated: function (n) { return n + " layer diperbarui"; },
+        compCreated: function (w, h) { return "Comp dibuat (" + w + "x" + h + ")"; },
         pngSent: function (s, cnt) {
           return cnt > 1 ? (cnt + " PNG (" + s + "x) dibuat") : ("PNG " + s + "x dibuat");
         },
@@ -173,6 +208,11 @@
     accent: ACCENTS[localStorage.getItem(ACCENT_KEY)] ? localStorage.getItem(ACCENT_KEY) : "lime",
     gifOverlayEnabled: localStorage.getItem(GIF_KEY) !== "0",
     imgScale: normalizeScale(localStorage.getItem(SCALE_KEY)),
+    compFps: (function () { var f = Number(localStorage.getItem(COMP_FPS_KEY)); return (f === 24 || f === 25 || f === 30 || f === 60) ? f : 30; })(),
+    compDuration: (function () { var d = Number(localStorage.getItem(COMP_DUR_KEY)); return (d === 5 || d === 10 || d === 15 || d === 30) ? d : 10; })(),
+    modShift: false,
+    modAlt: false,
+    modCmd: false,
     opts: loadOpts(),
     hubOnline: false,
     hasComp: false,
@@ -203,6 +243,8 @@
   var langBtns = document.querySelectorAll(".lang-btn");
   var accentBtns = document.querySelectorAll(".accent-swatch-btn");
   var scaleBtns = document.querySelectorAll(".scale-btn");
+  var fpsBtns = document.querySelectorAll(".fps-btn");
+  var durBtns = document.querySelectorAll(".dur-btn");
   var elAssetReadout = document.getElementById("ai-asset-readout");
   var btnGifToggle = document.getElementById("btn-gif-toggle");
   var btnGifTransfer = document.getElementById("btn-gif-browse-transfer");
@@ -212,6 +254,7 @@
   var elAdvPath = document.getElementById("ai-adv-path");
   var btnCopyGifPath = document.getElementById("btn-copy-gif-path");
   var btnPush = document.getElementById("btn-ai-push");
+  var elPushLabel = btnPush ? btnPush.querySelector("span[data-i18n='pushBtn']") : null;
   var btnPushImg = document.getElementById("btn-ai-push-img");
   var btnScale = document.getElementById("btn-ai-scale");
   var btnPull = document.getElementById("btn-ai-pull");
@@ -325,6 +368,49 @@
     if (!state.gifOverlayEnabled) dismissOverlay();
   }
 
+  function applyCompPrefs(fps, dur, syncToHub) {
+    if (fps === 24 || fps === 25 || fps === 30 || fps === 60) {
+      state.compFps = fps;
+      localStorage.setItem(COMP_FPS_KEY, String(fps));
+    }
+    if (dur === 5 || dur === 10 || dur === 15 || dur === 30) {
+      state.compDuration = dur;
+      localStorage.setItem(COMP_DUR_KEY, String(dur));
+    }
+    for (var fi = 0; fi < fpsBtns.length; fi++) {
+      fpsBtns[fi].setAttribute("aria-pressed", Number(fpsBtns[fi].getAttribute("data-fps")) === state.compFps ? "true" : "false");
+    }
+    for (var di = 0; di < durBtns.length; di++) {
+      durBtns[di].setAttribute("aria-pressed", Number(durBtns[di].getAttribute("data-dur")) === state.compDuration ? "true" : "false");
+    }
+    if (syncToHub) {
+      localStorage.setItem(COMP_DIRTY_KEY, "1");
+      hubRequest("POST", "/comp-prefs", { compFps: state.compFps, compDuration: state.compDuration }).then(function (r) {
+        if (r && r.status === 200) localStorage.removeItem(COMP_DIRTY_KEY);
+      });
+    }
+  }
+
+  function renderModifiers() {
+    if (elPushLabel) {
+      if (state.modAlt) elPushLabel.textContent = t().pushUpdateBtn;
+      else if (state.modCmd) elPushLabel.textContent = t().pushOutlineBtn;
+      else if (state.modShift) elPushLabel.textContent = t().pushPrecompBtn;
+      else elPushLabel.textContent = t().pushBtn;
+    }
+    btnPush.classList.toggle("is-mod-active", Boolean(state.modAlt || state.modCmd || state.modShift));
+    btnMatch.classList.toggle("is-mod-active", Boolean(state.modShift));
+    if (state.hoverBtn && !state.bannerMode) renderStrip();
+  }
+
+  function resetModifiers() {
+    if (!state.modShift && !state.modAlt && !state.modCmd) return;
+    state.modShift = false;
+    state.modAlt = false;
+    state.modCmd = false;
+    renderModifiers();
+  }
+
   function applyScale(nextScale, announce) {
     state.imgScale = normalizeScale(nextScale);
     localStorage.setItem(SCALE_KEY, state.imgScale);
@@ -343,6 +429,15 @@
       return t().hover[tk + (on ? "On" : "Off")];
     }
     var hk = btn.getAttribute("data-hint-key");
+    if (hk === "push") {
+      if (state.modAlt) return t().hover.pushAlt;
+      if (state.modCmd) return t().hover.pushCmd;
+      if (state.modShift) return t().hover.pushShift;
+    } else if (hk === "pushImg" && state.modShift) {
+      return t().hover.pushImgShift(state.imgScale);
+    } else if (hk === "match" && state.modShift) {
+      return t().hover.matchShift;
+    }
     var v = t().hover[hk];
     return typeof v === "function" ? v(state.imgScale) : (v || "");
   }
@@ -509,6 +604,13 @@
       } else if (res.data.accent && ACCENTS[res.data.accent] && res.data.accent !== state.accent && !manual) {
         applyAccent(res.data.accent, false);
       }
+      if (localStorage.getItem(COMP_DIRTY_KEY) === "1") {
+        hubRequest("POST", "/comp-prefs", { compFps: state.compFps, compDuration: state.compDuration }).then(function (r) {
+          if (r && r.status === 200) localStorage.removeItem(COMP_DIRTY_KEY);
+        });
+      } else if (!manual && (res.data.compFps || res.data.compDuration)) {
+        applyCompPrefs(Number(res.data.compFps), Number(res.data.compDuration), false);
+      }
       renderAssetReadout();
       if (!state.bannerMode) setIdleStatus();
       return res.data;
@@ -553,11 +655,17 @@
     }
   }
 
-  async function handlePush(asImage, shiftHeld) {
+  async function handlePush(asImage, mods) {
     if (state.busy) return;
     setBusy(true);
     state.hoverBtn = null;
-    var wantPrecomp = Boolean(!asImage && shiftHeld);
+    mods = mods || {};
+    var shiftHeld = Boolean(mods.shift);
+    var altHeld = Boolean(mods.alt);
+    var cmdHeld = Boolean(mods.cmd);
+    var wantUpdateInPlace = Boolean(!asImage && altHeld);
+    var wantOutlineText = Boolean(!asImage && cmdHeld);
+    var wantPrecomp = Boolean(!asImage && !wantUpdateInPlace && shiftHeld);
     var wantSplitPng = Boolean(asImage && shiftHeld);
 
     if (!asImage) {
@@ -565,7 +673,7 @@
     }
     var busyTxt = asImage
       ? (wantSplitPng ? t().fb.splittingPng : t().fb.rasterizing)
-      : (wantPrecomp ? t().fb.pushingPrecomp : t().fb.pushing);
+      : (wantUpdateInPlace ? t().fb.updating : (wantOutlineText ? t().fb.outlining : (wantPrecomp ? t().fb.pushingPrecomp : t().fb.pushing)));
     showOverlay("transfer", busyTxt, 0);
 
     try {
@@ -578,6 +686,8 @@
         center: state.opts.center,
         hidden: state.opts.hidden,
         precomp: wantPrecomp,
+        updateInPlace: wantUpdateInPlace,
+        outlineText: wantOutlineText,
         splitPng: wantSplitPng,
         scale: Number(state.imgScale) || 1,
         assetDir: health.assetDir || path.join(os.homedir(), "Documents", "WingLord"),
@@ -597,10 +707,15 @@
       }
       var pushRes = await hubRequest("POST", "/push", payloadStr, 60000);
       if (pushRes.status === 200 && pushRes.data && pushRes.data.ok) {
-        var createdCnt = pushRes.data.created || 0;
-        var okMsg = asImage
-          ? t().fb.pngSent(state.imgScale, createdCnt)
-          : t().fb.sent(createdCnt, Boolean(pushRes.data.precomposed));
+        var okMsg = "";
+        if (pushRes.data.mode === "update") {
+          okMsg = t().fb.updated(pushRes.data.updated || 1);
+        } else {
+          var createdCnt = pushRes.data.created || 0;
+          okMsg = asImage
+            ? t().fb.pngSent(state.imgScale, createdCnt)
+            : t().fb.sent(createdCnt, Boolean(pushRes.data.precomposed));
+        }
         showOverlay("transfer", okMsg, 1500);
       } else {
         showOverlay("error", (pushRes.data && pushRes.data.error) ? pushRes.data.error : "Push failed", 1900);
@@ -636,12 +751,34 @@
     } finally { setBusy(false); }
   }
 
-  async function handleMatchComp() {
+  async function handleMatchComp(shiftHeld) {
     if (state.busy) return;
     setBusy(true);
     try {
       var health = await checkHub(false, true);
       if (!health) { showOverlay("error", t().fb.failOff, 1800); return; }
+      if (shiftHeld) {
+        showOverlay("transfer", t().fb.creatingComp, 0);
+        var ab = await evalHost("winglordGetArtboardInfo()");
+        if (!ab || !ab.ok) {
+          showOverlay("error", (ab && ab.error) ? ab.error : "Artboard info unavailable", 1800);
+          return;
+        }
+        var crRes = await hubRequest("POST", "/create-comp", {
+          name: ab.name,
+          width: ab.width,
+          height: ab.height,
+          fps: state.compFps,
+          duration: state.compDuration
+        }, 15000);
+        if (crRes.status === 200 && crRes.data && crRes.data.ok) {
+          await checkHub(false, true);
+          showOverlay("transfer", t().fb.compCreated(crRes.data.compWidth, crRes.data.compHeight), 1500);
+        } else {
+          showOverlay("error", (crRes.data && crRes.data.error) ? crRes.data.error : "Create comp failed", 1900);
+        }
+        return;
+      }
       if (!health.hasComp) { showOverlay("error", t().fb.failComp, 1800); return; }
       var res = await evalHost("winglordMatchArtboard(" + health.compWidth + "," + health.compHeight + ")");
       if (res && res.ok) showOverlay("transfer", t().fb.matched, 1400);
@@ -726,14 +863,20 @@
   btnSettings.addEventListener("click", function () { setDrawer(!state.drawerOpen); });
   btnCloseSettings.addEventListener("click", function () { setDrawer(false); btnSettings.focus(); });
   btnConn.addEventListener("click", function () { checkHub(true); });
-  btnPush.addEventListener("click", function (e) { handlePush(false, Boolean(e && e.shiftKey)); });
-  btnPushImg.addEventListener("click", function (e) { handlePush(true, Boolean(e && e.shiftKey)); });
+  btnPush.addEventListener("click", function (e) {
+    handlePush(false, {
+      shift: Boolean(e && e.shiftKey),
+      alt: Boolean(e && e.altKey),
+      cmd: Boolean(e && (e.metaKey || e.ctrlKey))
+    });
+  });
+  btnPushImg.addEventListener("click", function (e) { handlePush(true, { shift: Boolean(e && e.shiftKey) }); });
   btnScale.addEventListener("click", function () {
     var next = state.imgScale === "1" ? "2" : (state.imgScale === "2" ? "3" : "1");
     applyScale(next, true);
   });
   btnPull.addEventListener("click", handlePull);
-  btnMatch.addEventListener("click", handleMatchComp);
+  btnMatch.addEventListener("click", function (e) { handleMatchComp(Boolean(e && e.shiftKey)); });
   bindToggle(optSplit, "split");
   bindToggle(optCenter, "center");
   bindToggle(optHidden, "hidden");
@@ -761,6 +904,12 @@
   for (var s = 0; s < scaleBtns.length; s++) {
     scaleBtns[s].addEventListener("click", function () { applyScale(this.getAttribute("data-scale"), true); });
   }
+  for (var fi = 0; fi < fpsBtns.length; fi++) {
+    fpsBtns[fi].addEventListener("click", function () { applyCompPrefs(Number(this.getAttribute("data-fps")), null, true); });
+  }
+  for (var di = 0; di < durBtns.length; di++) {
+    durBtns[di].addEventListener("click", function () { applyCompPrefs(null, Number(this.getAttribute("data-dur")), true); });
+  }
   for (var h = 0; h < hintBtns.length; h++) {
     (function (b) {
       b.addEventListener("mouseenter", function () { state.hoverBtn = b; renderStrip(); });
@@ -769,11 +918,26 @@
       b.addEventListener("blur", function () { if (state.hoverBtn === b) state.hoverBtn = null; renderStrip(); });
     })(hintBtns[h]);
   }
+  function syncModKeys(e) {
+    var nextShift = Boolean(e && e.shiftKey);
+    var nextAlt = Boolean(e && e.altKey);
+    var nextCmd = Boolean(e && (e.metaKey || e.ctrlKey));
+    if (nextShift !== state.modShift || nextAlt !== state.modAlt || nextCmd !== state.modCmd) {
+      state.modShift = nextShift;
+      state.modAlt = nextAlt;
+      state.modCmd = nextCmd;
+      renderModifiers();
+    }
+  }
   document.addEventListener("keydown", function (e) {
+    syncModKeys(e);
     if (e.key !== "Escape") return;
     if (elOverlay.classList.contains("is-visible")) { dismissOverlay(); return; }
     if (state.drawerOpen) { setDrawer(false); btnSettings.focus(); }
   });
+  document.addEventListener("keyup", syncModKeys);
+  window.addEventListener("blur", resetModifiers);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) resetModifiers(); });
   window.addEventListener("resize", function () {
     if (state.drawerOpen && window.innerHeight <= 88) setDrawer(false);
   });
@@ -787,7 +951,9 @@
   applyAccent(state.accent, false);
   applyGifToggle(state.gifOverlayEnabled);
   applyScale(state.imgScale, false);
+  applyCompPrefs(state.compFps, state.compDuration, false);
   applyLanguage(state.lang, false);
+  renderModifiers();
   checkHub(false);
   pollTimer = setInterval(function () { if (!state.busy) checkHub(false); }, 5000);
   eventTimer = setInterval(pollIncomingEvents, 800);

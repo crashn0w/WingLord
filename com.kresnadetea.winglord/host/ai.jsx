@@ -1,4 +1,4 @@
-// WingLord v1.2.4 - Illustrator ExtendScript Host (ES3)
+// WingLord v1.3.0 - Illustrator ExtendScript Host (ES3)
 // Developed by kresnadetea
 
 function wlEscapeStr(s) {
@@ -698,6 +698,7 @@ function winglordExportSelection(optsJson) {
 
     var opts = wlParse(optsJson);
     var includeHidden = Boolean(opts.hidden);
+    var outlineText = Boolean(opts.outlineText);
     var assetDir = opts.assetDir || (Folder.myDocuments.fsName + "/WingLord");
     var abRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
     var artLeft = abRect[0], artTop = abRect[1];
@@ -783,6 +784,88 @@ function winglordExportSelection(optsJson) {
         var rawText = "";
         try { rawText = String(item.contents || ""); } catch (e) {}
         if (!rawText) return;
+
+        if (outlineText) {
+          var tmpLayer = null;
+          var tmpDup = null;
+          var outlinedGrp = null;
+          var origLayerColor = wlExtractLayerColor(item);
+          var baseTextName = item.name || rawText.replace(/[\r\n]+/g, " ").slice(0, 28) || "Outlined Text";
+          try {
+            tmpLayer = doc.layers.add();
+            tmpLayer.name = "__WL_TMP_OUTLINE__";
+            tmpDup = wlDuplicateSafe(item, tmpLayer);
+            if (!tmpDup) {
+              try { tmpDup = item.duplicate(item, ElementPlacement.PLACEAFTER); } catch (dErr) {}
+            }
+            if (tmpDup && typeof tmpDup.createOutline === "function") {
+              outlinedGrp = tmpDup.createOutline();
+              tmpDup = null;
+            }
+            if (outlinedGrp) {
+              var glyphIdx = 0;
+              var walkOutlined = function (node) {
+                if (!node) return;
+                var ntn = node.typename;
+                if (ntn === "GroupItem") {
+                  for (var gi = node.pageItems.length - 1; gi >= 0; gi--) {
+                    walkOutlined(node.pageItems[gi]);
+                  }
+                  return;
+                }
+                if (ntn === "PathItem") {
+                  if (node.guides || node.clipping) return;
+                  glyphIdx++;
+                  var gFillCol = node.filled ? wlColorToRGB01(node.fillColor) : null;
+                  var gGrad = wlExtractGradient(node, artLeft, artTop);
+                  itemsOut.push({
+                    type: "shape",
+                    name: baseTextName + " [" + glyphIdx + "]",
+                    paths: [wlExtractPath(node, artLeft, artTop)],
+                    fill: { enabled: Boolean(gFillCol || gGrad), color: gFillCol || [1, 1, 1] },
+                    stroke: wlExtractStroke(node),
+                    gradient: gGrad,
+                    opacity: effOpacity,
+                    blendMode: effBlend,
+                    layerColor: origLayerColor,
+                    clipGroupId: clipGroupId
+                  });
+                } else if (ntn === "CompoundPathItem") {
+                  if (node.pathItems.length === 0) return;
+                  glyphIdx++;
+                  var gFillRef = wlFindCompoundFillRef(node);
+                  var gStrokeRef = wlFindCompoundStrokeRef(node);
+                  var gPaths = [];
+                  for (var gp = 0; gp < node.pathItems.length; gp++) {
+                    gPaths.push(wlExtractPath(node.pathItems[gp], artLeft, artTop));
+                  }
+                  var gCFill = (gFillRef && gFillRef.filled) ? wlColorToRGB01(gFillRef.fillColor) : null;
+                  var gCBounds = null;
+                  try { gCBounds = node.geometricBounds; } catch (gbErr) {}
+                  var gCGrad = wlExtractGradient(gFillRef, artLeft, artTop, gCBounds);
+                  itemsOut.push({
+                    type: "shape",
+                    name: baseTextName + " [" + glyphIdx + "]",
+                    paths: gPaths,
+                    fill: { enabled: Boolean(gCFill || gCGrad), color: gCFill || [1, 1, 1] },
+                    stroke: gStrokeRef ? wlExtractStroke(gStrokeRef) : { enabled: false },
+                    gradient: gCGrad,
+                    opacity: effOpacity,
+                    blendMode: effBlend,
+                    layerColor: origLayerColor,
+                    clipGroupId: clipGroupId
+                  });
+                }
+              };
+              walkOutlined(outlinedGrp);
+            }
+          } finally {
+            try { if (outlinedGrp) outlinedGrp.remove(); } catch (r1) {}
+            try { if (tmpDup) tmpDup.remove(); } catch (r2) {}
+            try { if (tmpLayer) tmpLayer.remove(); } catch (r3) {}
+          }
+          return;
+        }
         var normText = rawText.replace(/\r\n/g, "\r").replace(/[\u0003\n]/g, "\r");
         var tMat = wlExtractItemMatrix(item);
         var ca = null;
@@ -973,6 +1056,10 @@ function winglordExportSelection(optsJson) {
 
     for (var s = selList.length - 1; s >= 0; s--) {
       walkItem(selList[s], null, 100, "NORMAL");
+    }
+
+    if (outlineText) {
+      try { doc.selection = selList; } catch (reSelErr) {}
     }
 
     if (itemsOut.length === 0) return wlStringify({ ok: false, error: "No valid transferable artwork selected." });
@@ -1171,6 +1258,29 @@ function winglordMatchArtboard(compW, compH) {
     var cy = (r[1] + r[3]) / 2;
     ab.artboardRect = [cx - compW / 2, cy + compH / 2, cx + compW / 2, cy - compH / 2];
     return wlStringify({ ok: true });
+  } catch (e) {
+    return wlStringify({ ok: false, error: e.toString() });
+  }
+}
+
+function winglordGetArtboardInfo() {
+  try {
+    if (app.documents.length === 0) return wlStringify({ ok: false, error: "Open an Illustrator document first." });
+    var doc = app.activeDocument;
+    var idx = doc.artboards.getActiveArtboardIndex();
+    var ab = doc.artboards[idx];
+    var r = ab.artboardRect;
+    var w = Math.round(Math.abs(r[2] - r[0]));
+    var h = Math.round(Math.abs(r[1] - r[3]));
+    if (w < 4) w = 4;
+    if (h < 4) h = 4;
+    if (w > 30000) w = 30000;
+    if (h > 30000) h = 30000;
+    var abName = "";
+    try { abName = String(ab.name || ""); } catch (ne) {}
+    var docBase = String(doc.name || "WingLord_Comp").replace(/\.[^.]+$/, "");
+    var compName = (abName && abName.indexOf("Artboard") !== 0) ? abName : (docBase + (idx > 0 ? ("_" + (idx + 1)) : ""));
+    return wlStringify({ ok: true, name: compName, artboardName: abName, docName: docBase, width: w, height: h });
   } catch (e) {
     return wlStringify({ ok: false, error: e.toString() });
   }

@@ -8,11 +8,13 @@
 
   var PORT = 8099;
   var HOST = "127.0.0.1";
-  var VERSION = "1.2.4";
+  var VERSION = "1.3.0";
   var LANG_KEY = "winglord_lang";
   var ACCENT_KEY = "winglord_accent";
   var ASSET_KEY = "winglord_asset_path";
   var GIF_KEY = "winglord_gif_overlay";
+  var COMP_FPS_KEY = "winglord_comp_fps";
+  var COMP_DUR_KEY = "winglord_comp_dur";
   var DEFAULT_LABEL = "[Project AE]/WingLord";
 
   var ACCENTS = {
@@ -28,6 +30,8 @@
       settingsTitle: "Settings",
       languageLabel: "Language",
       accentLabel: "Accent",
+      compFpsLabel: "Comp FPS",
+      compDurLabel: "Comp Duration",
       assetsFolderLabel: "Assets Folder",
       hubServerLabel: "Local Hub",
       restartHubBtn: "Restart Hub",
@@ -80,7 +84,9 @@
         layersCreated: function (n, pre) {
           if (pre) return "Pre-comp created (" + n + ")";
           return n === 1 ? "1 layer created" : (n + " layers created");
-        }
+        },
+        layersUpdated: function (n) { return n === 1 ? "1 layer updated" : (n + " layers updated"); },
+        compCreated: function (w, h) { return "Comp created (" + w + "x" + h + ")"; }
       }
     },
     id: {
@@ -88,6 +94,8 @@
       settingsTitle: "Pengaturan",
       languageLabel: "Bahasa",
       accentLabel: "Aksen",
+      compFpsLabel: "FPS Comp",
+      compDurLabel: "Durasi Comp",
       assetsFolderLabel: "Folder Aset",
       hubServerLabel: "Hub Lokal",
       restartHubBtn: "Restart Hub",
@@ -140,7 +148,9 @@
         layersCreated: function (n, pre) {
           if (pre) return "Pre-comp dibuat (" + n + ")";
           return n + " layer dibuat";
-        }
+        },
+        layersUpdated: function (n) { return n + " layer diperbarui"; },
+        compCreated: function (w, h) { return "Comp dibuat (" + w + "x" + h + ")"; }
       }
     }
   };
@@ -162,6 +172,8 @@
     lang: (localStorage.getItem(LANG_KEY) === "id") ? "id" : "en",
     accent: ACCENTS[localStorage.getItem(ACCENT_KEY)] ? localStorage.getItem(ACCENT_KEY) : "lime",
     gifOverlayEnabled: localStorage.getItem(GIF_KEY) !== "0",
+    compFps: (function () { var f = Number(localStorage.getItem(COMP_FPS_KEY)); return (f === 24 || f === 25 || f === 30 || f === 60) ? f : 30; })(),
+    compDuration: (function () { var d = Number(localStorage.getItem(COMP_DUR_KEY)); return (d === 5 || d === 10 || d === 15 || d === 30) ? d : 10; })(),
     customAssetPath: (localStorage.getItem(ASSET_KEY) || "").trim(),
     resolvedAssetDir: "",
     serverLive: false,
@@ -193,6 +205,8 @@
   var btnCloseSettings = document.getElementById("btn-close-settings");
   var langBtns = document.querySelectorAll(".lang-btn");
   var accentBtns = document.querySelectorAll(".accent-swatch-btn");
+  var fpsBtns = document.querySelectorAll(".fps-btn");
+  var durBtns = document.querySelectorAll(".dur-btn");
   var elAeStack = document.querySelector(".ae-stack");
   var elTelemetrySlot = document.getElementById("ae-telemetry-slot");
   var btnSendAi = document.getElementById("btn-ae-send-ai");
@@ -277,6 +291,23 @@
     document.documentElement.style.setProperty("--accent-tint", a.tint);
     for (var i = 0; i < accentBtns.length; i++) {
       accentBtns[i].setAttribute("aria-pressed", accentBtns[i].getAttribute("data-accent") === state.accent ? "true" : "false");
+    }
+  }
+
+  function applyCompPrefs(fps, dur) {
+    if (fps === 24 || fps === 25 || fps === 30 || fps === 60) {
+      state.compFps = fps;
+      localStorage.setItem(COMP_FPS_KEY, String(fps));
+    }
+    if (dur === 5 || dur === 10 || dur === 15 || dur === 30) {
+      state.compDuration = dur;
+      localStorage.setItem(COMP_DUR_KEY, String(dur));
+    }
+    for (var fi = 0; fi < fpsBtns.length; fi++) {
+      fpsBtns[fi].setAttribute("aria-pressed", Number(fpsBtns[fi].getAttribute("data-fps")) === state.compFps ? "true" : "false");
+    }
+    for (var di = 0; di < durBtns.length; di++) {
+      durBtns[di].setAttribute("aria-pressed", Number(durBtns[di].getAttribute("data-dur")) === state.compDuration ? "true" : "false");
     }
   }
 
@@ -544,7 +575,9 @@
             assetDir: wantFresh ? ((st && st.assetDir) || state.resolvedAssetDir || "") : (state.resolvedAssetDir || ""),
             customAssetPath: state.customAssetPath,
             lang: state.lang,
-            accent: state.accent
+            accent: state.accent,
+            compFps: state.compFps,
+            compDuration: state.compDuration
           });
           return;
         }
@@ -591,6 +624,35 @@
           sendJson(res, 200, { ok: true, accent: state.accent });
           return;
         }
+        if (req.method === "POST" && urlPath === "/comp-prefs") {
+          var rawCp = await readBody(req);
+          var parsedCp = JSON.parse(rawCp || "{}");
+          applyCompPrefs(Number(parsedCp.compFps), Number(parsedCp.compDuration));
+          sendJson(res, 200, { ok: true, compFps: state.compFps, compDuration: state.compDuration });
+          return;
+        }
+        if (req.method === "POST" && urlPath === "/create-comp") {
+          var rawNew = await readBody(req);
+          var parsedNew = JSON.parse(rawNew || "{}");
+          var compOpts = {
+            name: parsedNew.name || "WingLord_Comp",
+            width: Number(parsedNew.width) || 1920,
+            height: Number(parsedNew.height) || 1080,
+            fps: Number(parsedNew.fps) || state.compFps,
+            duration: Number(parsedNew.duration) || state.compDuration
+          };
+          var crRes = await evalHost("winglordCreateComp(" + escapeForJsxString(JSON.stringify(compOpts)) + ")");
+          if (crRes && crRes.ok) {
+            await refreshStatus(true);
+            showOverlay("transfer", t().fb.compCreated(crRes.compWidth, crRes.compHeight), 1500);
+            sendJson(res, 200, crRes);
+          } else {
+            var crErr = (crRes && crRes.error) ? crRes.error : "Create comp failed";
+            showOverlay("error", crErr, 1900);
+            sendJson(res, 400, { ok: false, error: crErr });
+          }
+          return;
+        }
         if (req.method === "POST" && urlPath === "/push") {
           var bodyStr = await readBody(req);
           var tmpFile = path.join(os.tmpdir(), "winglord_push_" + Date.now() + "_" + Math.floor(Math.random() * 10000) + ".json");
@@ -602,9 +664,14 @@
             try { fs.unlinkSync(tmpFile); } catch (e) {}
           }
           if (buildRes && buildRes.ok) {
-            var cnt = buildRes.created || 0;
-            var isImg = buildRes.mode === "image";
-            var bannerTxt = isImg ? t().fb.pngCreated(cnt) : t().fb.layersCreated(cnt, Boolean(buildRes.precomposed));
+            var bannerTxt = "";
+            if (buildRes.mode === "update") {
+              bannerTxt = t().fb.layersUpdated(buildRes.updated || 1);
+            } else {
+              var cnt = buildRes.created || 0;
+              var isImg = buildRes.mode === "image";
+              bannerTxt = isImg ? t().fb.pngCreated(cnt) : t().fb.layersCreated(cnt, Boolean(buildRes.precomposed));
+            }
             showOverlay("transfer", bannerTxt, 1500);
             sendJson(res, 200, buildRes);
           } else {
@@ -859,6 +926,12 @@
   for (var a = 0; a < accentBtns.length; a++) {
     accentBtns[a].addEventListener("click", function () { applyAccent(this.getAttribute("data-accent")); });
   }
+  for (var fi = 0; fi < fpsBtns.length; fi++) {
+    fpsBtns[fi].addEventListener("click", function () { applyCompPrefs(Number(this.getAttribute("data-fps")), null); });
+  }
+  for (var di = 0; di < durBtns.length; di++) {
+    durBtns[di].addEventListener("click", function () { applyCompPrefs(null, Number(this.getAttribute("data-dur"))); });
+  }
   for (var h = 0; h < hintBtns.length; h++) {
     (function (b) {
       b.addEventListener("mouseenter", function () { state.hoverBtn = b; renderStrip(); });
@@ -893,6 +966,7 @@
   elAdvPath.textContent = localGifPath;
   elAdvPath.title = localGifPath;
   applyAccent(state.accent);
+  applyCompPrefs(state.compFps, state.compDuration);
   applyGifToggle(state.gifOverlayEnabled);
   applyLanguage(state.lang, false);
   startServer();

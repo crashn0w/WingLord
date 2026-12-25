@@ -18,9 +18,16 @@ Developed by **kresnadetea**.
 
 <p align="center">
   <a href="./SHOWCASE.md">
-    <img src="./winglord-showcase.png" width="100%" alt="Watch the WingLord showcase">
+    <img src="./winglord-showcase.png" width="100%" alt="WingLord — Adobe Illustrator to After Effects">
   </a>
 </p>
+
+## What's New in v1.3.0
+
+- **Update Layer In-Place (`Alt + Push`):** Update vector paths, fills, strokes, and WingLord Gradient effects inside selected After Effects Shape Layer(s), or update Source Text on selected Text Layers, while preserving Transform keyframes, parenting, track mattes, timeline timing, and user effects. The visual geometry stays anchored to the previous layer center to prevent position jumps.
+- **Create Comp from Artboard (`Shift + Match`):** Create and open a new After Effects Composition using the active Illustrator Artboard's name and dimensions, even when After Effects has no active composition. Choose synced default **Comp FPS** (`24 / 25 / 30 / 60`) and **Comp Duration** (`5s / 10s / 15s / 30s`) in Settings.
+- **Push Text as Editable Shapes (`Cmd/Ctrl + Push`):** Non-destructively duplicate selected Illustrator text, outline the duplicate, and transfer its glyphs as native AE Shape Layers while respecting Split Layers, fills, strokes, and gradients. The original Illustrator text remains editable.
+- **Live Modifier Preview:** Hold `Shift`, `Alt`, or `Cmd/Ctrl` to preview shortcut modes (`Pre-comp`, `Update`, `Outline`, and `Create Comp`) on the Illustrator panel buttons and micro-bar hints. The preview resets when the panel loses focus.
 
 ## What's New in v1.2.4
 
@@ -58,14 +65,14 @@ Developed by **kresnadetea**.
 ### macOS
 
 1. Fully quit **Adobe After Effects** and **Adobe Illustrator**.
-2. Extract `WingLord-v1.2.4.zip`.
+2. Extract `WingLord-v1.3.0.zip`.
 3. Double-click `install-mac.command`. If macOS blocks it, open Terminal in the extracted folder and run `chmod +x install-mac.command && ./install-mac.command`.
 4. Reopen After Effects and Illustrator, then open **Window > Extensions > WingLord**.
 
 ### Windows
 
 1. Fully quit **Adobe After Effects** and **Adobe Illustrator**.
-2. Extract `WingLord-v1.2.4.zip`.
+2. Extract `WingLord-v1.3.0.zip`.
 3. Run `install-win.bat`.
 4. Reopen After Effects and Illustrator, then open **Window > Extensions > WingLord**.
 
